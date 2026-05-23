@@ -34,7 +34,7 @@ export default class GameOverController extends cc.Component {
             return;
         }
 
-        GameManager.instance.restartLevel();
+        GameManager.instance.retryCurrentLevel();
     }
 
     public onMenuClicked(): void {

@@ -53,12 +53,14 @@ export default class GameManager extends cc.Component {
     }
 
     public openStartMenu(): void {
+        cc.director.resume();
         this.setState(GameState.Menu);
         this.timerRunning = false;
         this.loadScene(this.startMenuSceneName);
     }
 
     public openLevelSelect(): void {
+        cc.director.resume();
         this.setState(GameState.LevelSelect);
         this.timerRunning = false;
         this.loadScene(this.levelSelectSceneName);
@@ -77,6 +79,19 @@ export default class GameManager extends cc.Component {
     }
 
     public restartLevel(): void {
+        cc.director.resume();
+        this.timeRemaining = this.currentLevel.timeLimit;
+        this.emitStats();
+
+        this.loadScene(this.currentLevel.sceneName, () => {
+            this.beginPlaying();
+        });
+    }
+
+    public retryCurrentLevel(): void {
+        cc.director.resume();
+        this.life = GameConfig.INITIAL_LIFE;
+        this.score = GameConfig.INITIAL_SCORE;
         this.timeRemaining = this.currentLevel.timeLimit;
         this.emitStats();
 
@@ -113,6 +128,17 @@ export default class GameManager extends cc.Component {
         cc.director.resume();
         this.setState(GameState.Playing);
         this.timerRunning = true;
+    }
+
+    public togglePause(): void {
+        if (this.state === GameState.Playing) {
+            this.pauseGame();
+            return;
+        }
+
+        if (this.state === GameState.Paused) {
+            this.resumeGame();
+        }
     }
 
     public addScore(value: number): void {
@@ -162,6 +188,7 @@ export default class GameManager extends cc.Component {
     }
 
     public gameOver(): void {
+        cc.director.resume();
         this.timerRunning = false;
         this.setState(GameState.GameOver);
 
@@ -169,7 +196,9 @@ export default class GameManager extends cc.Component {
             AudioManager.instance.playGameOver();
         }
 
-        this.loadScene(this.gameOverSceneName);
+        this.scheduleOnce(() => {
+            this.loadScene(this.gameOverSceneName);
+        }, 0);
     }
 
     public getState(): GameState {
