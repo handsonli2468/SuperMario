@@ -27,6 +27,12 @@ export default class PlayerController extends cc.Component {
     @property(PlayerAnimator)
     public animator: PlayerAnimator = null;
 
+    @property(cc.PhysicsBoxCollider)
+    public smallCollider: cc.PhysicsBoxCollider = null;
+
+    @property(cc.PhysicsBoxCollider)
+    public bigCollider: cc.PhysicsBoxCollider = null;
+
     @property
     public smallColliderWidth: number = 28;
 
@@ -45,6 +51,15 @@ export default class PlayerController extends cc.Component {
     @property
     public bigColliderOffsetY: number = 31;
 
+    @property
+    public preserveFeetOnFormChange: boolean = true;
+
+    @property
+    public resizeColliderOnFormChange: boolean = false;
+
+    @property
+    public colliderFriction: number = 0;
+
     private rigidBody: cc.RigidBody = null;
     private collider: cc.PhysicsBoxCollider = null;
     private moveDirection: number = 0;
@@ -59,7 +74,10 @@ export default class PlayerController extends cc.Component {
 
     protected onLoad(): void {
         this.rigidBody = this.getComponent(cc.RigidBody);
-        this.collider = this.getComponent(cc.PhysicsBoxCollider);
+        this.smallCollider = this.smallCollider || this.getComponent(cc.PhysicsBoxCollider);
+        this.collider = this.smallCollider;
+
+        this.configureFormColliders();
 
         if (!this.animator) {
             this.animator = this.getComponent(PlayerAnimator);
@@ -101,7 +119,9 @@ export default class PlayerController extends cc.Component {
 
         this.form = PlayerForm.Big;
         EventBus.emit(GameEvent.PlayerPoweredUp, this.form);
+        var wasGrounded = this.isGrounded();
         this.updateColliderForForm();
+        this.groundContactCount = wasGrounded ? 1 : 0;
         this.playCurrentAnimation();
     }
 
@@ -113,7 +133,9 @@ export default class PlayerController extends cc.Component {
         if (this.form === PlayerForm.Big) {
             this.form = PlayerForm.Small;
             this.isInvincible = true;
+            var wasGrounded = this.isGrounded();
             this.updateColliderForForm();
+            this.groundContactCount = wasGrounded ? 1 : 0;
             this.playCurrentAnimation();
 
             if (this.animator) {
@@ -188,6 +210,23 @@ export default class PlayerController extends cc.Component {
         return this.rigidBody.linearVelocity.y < -1;
     }
 
+    public isMovingUp(): boolean {
+        if (!this.rigidBody) {
+            return false;
+        }
+
+        return this.rigidBody.linearVelocity.y > 1;
+    }
+
+    public bounceFromEnemy(bounceSpeed: number): void {
+        if (!this.rigidBody || this.isDead) {
+            return;
+        }
+
+        this.setVelocity(this.rigidBody.linearVelocity.x, bounceSpeed);
+        this.groundContactCount = 0;
+    }
+
     public isGrounded(): boolean {
         return this.groundContactCount > 0;
     }
@@ -212,6 +251,12 @@ export default class PlayerController extends cc.Component {
     protected onEndContact(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {
         if (this.isGroundCollider(otherCollider)) {
             this.groundContactCount = Math.max(0, this.groundContactCount - 1);
+        }
+    }
+
+    protected onPreSolve(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {
+        if (this.isGroundCollider(otherCollider)) {
+            contact.setFriction(0);
         }
     }
 
@@ -314,9 +359,27 @@ export default class PlayerController extends cc.Component {
     }
 
     private updateColliderForForm(): void {
+        if (!this.smallCollider && !this.bigCollider) {
+            return;
+        }
+
+        if (this.hasSeparateFormColliders()) {
+            this.switchFormCollider();
+            return;
+        }
+
+        this.collider = this.smallCollider;
         if (!this.collider) {
             return;
         }
+
+        if (!this.resizeColliderOnFormChange) {
+            this.collider.friction = this.colliderFriction;
+            this.collider.apply();
+            return;
+        }
+
+        var previousBottom = this.getColliderBottomWorldY();
 
         if (this.form === PlayerForm.Big) {
             this.collider.size = cc.size(this.bigColliderWidth, this.bigColliderHeight);
@@ -326,6 +389,94 @@ export default class PlayerController extends cc.Component {
             this.collider.offset = cc.v2(0, this.smallColliderOffsetY);
         }
 
+        this.collider.friction = this.colliderFriction;
         this.collider.apply();
+
+        if (this.preserveFeetOnFormChange) {
+            var nextBottom = this.getColliderBottomWorldY();
+            var deltaY = previousBottom - nextBottom;
+
+            if (this.rigidBody) {
+                this.rigidBody.linearVelocity = cc.v2(this.rigidBody.linearVelocity.x, Math.max(0, this.rigidBody.linearVelocity.y));
+            }
+
+            this.node.y += deltaY;
+        }
+    }
+
+    private getColliderBottomWorldY(): number {
+        var activeCollider = this.getActiveCollider();
+        if (!activeCollider) {
+            return this.node.convertToWorldSpaceAR(cc.Vec2.ZERO).y;
+        }
+
+        var localBottom = cc.v2(activeCollider.offset.x, activeCollider.offset.y - activeCollider.size.height * 0.5);
+        return this.node.convertToWorldSpaceAR(localBottom).y;
+    }
+
+    private configureFormColliders(): void {
+        if (this.smallCollider) {
+            this.smallCollider.size = cc.size(this.smallColliderWidth, this.smallColliderHeight);
+            this.smallCollider.offset = cc.v2(0, this.smallColliderOffsetY);
+            this.smallCollider.friction = this.colliderFriction;
+            this.smallCollider.enabled = this.form === PlayerForm.Small;
+            this.smallCollider.apply();
+        }
+
+        if (this.bigCollider) {
+            this.bigCollider.size = cc.size(this.bigColliderWidth, this.bigColliderHeight);
+            this.bigCollider.offset = cc.v2(0, this.bigColliderOffsetY);
+            this.bigCollider.friction = this.colliderFriction;
+            this.bigCollider.enabled = this.form === PlayerForm.Big;
+            this.bigCollider.apply();
+        }
+
+        this.collider = this.getActiveCollider();
+    }
+
+    private hasSeparateFormColliders(): boolean {
+        return !!this.smallCollider && !!this.bigCollider && this.smallCollider !== this.bigCollider;
+    }
+
+    private switchFormCollider(): void {
+        var previousBottom = this.getColliderBottomWorldY();
+        var nextCollider = this.form === PlayerForm.Big ? this.bigCollider : this.smallCollider;
+
+        if (this.smallCollider) {
+            this.smallCollider.enabled = false;
+        }
+
+        if (this.bigCollider) {
+            this.bigCollider.enabled = false;
+        }
+
+        this.collider = nextCollider;
+
+        if (this.collider) {
+            this.collider.enabled = true;
+            this.collider.friction = this.colliderFriction;
+            this.collider.apply();
+        }
+
+        if (this.preserveFeetOnFormChange && this.collider) {
+            var nextBottom = this.getColliderBottomWorldY();
+            this.node.y += previousBottom - nextBottom;
+        }
+
+        if (this.rigidBody) {
+            this.rigidBody.linearVelocity = cc.v2(this.rigidBody.linearVelocity.x, Math.max(0, this.rigidBody.linearVelocity.y));
+        }
+    }
+
+    private getActiveCollider(): cc.PhysicsBoxCollider {
+        if (this.form === PlayerForm.Big && this.bigCollider) {
+            return this.bigCollider;
+        }
+
+        if (this.smallCollider) {
+            return this.smallCollider;
+        }
+
+        return this.collider;
     }
 }

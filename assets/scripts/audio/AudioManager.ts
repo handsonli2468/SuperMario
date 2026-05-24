@@ -20,6 +20,9 @@ export default class AudioManager extends cc.Component {
     public powerUpSfx: cc.AudioClip = null;
 
     @property({ type: cc.AudioClip })
+    public powerUpAppearSfx: cc.AudioClip = null;
+
+    @property({ type: cc.AudioClip })
     public loseLifeSfx: cc.AudioClip = null;
 
     @property({ type: cc.AudioClip })
@@ -90,6 +93,10 @@ export default class AudioManager extends cc.Component {
 
     public playPowerUp(): void {
         this.playSfx(this.powerUpSfx);
+    }
+
+    public playPowerUpAppear(): void {
+        this.playSfx(this.powerUpAppearSfx);
     }
 
     public playLoseLife(): void {

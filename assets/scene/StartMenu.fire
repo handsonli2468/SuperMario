@@ -767,6 +767,9 @@
     "powerUpSfx": {
       "__uuid__": "71eb9dbf-b25a-4939-8b43-965dd0309071"
     },
+    "powerUpAppearSfx": {
+      "__uuid__": "33284a37-c3aa-4de5-9c68-0b362f1ac05c"
+    },
     "loseLifeSfx": {
       "__uuid__": "143cb749-794f-4281-a574-706d343e9427"
     },
