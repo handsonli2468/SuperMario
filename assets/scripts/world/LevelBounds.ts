@@ -11,6 +11,9 @@ export default class LevelBounds extends cc.Component {
     @property
     public mapWidth: number = 4200;
 
+    @property
+    public leftLimit: number = 0;
+
     @property(PlayerController)
     public player: PlayerController = null;
 
@@ -22,5 +25,7 @@ export default class LevelBounds extends cc.Component {
         if (this.player.node.y < this.deathY) {
             this.player.dieAndRespawn();
         }
+
+        this.player.clampLeftBoundary(this.leftLimit);
     }
 }

@@ -20,6 +20,12 @@ export default class GameManager extends cc.Component {
     @property
     public autoPlayBgmInGame: boolean = true;
 
+    @property
+    public targetFrameRate: number = GameConfig.TARGET_FRAME_RATE;
+
+    @property({ range: [0.25, 1.5, 0.05] })
+    public gameSpeed: number = GameConfig.GAME_SPEED;
+
     private state: GameState = GameState.Menu;
     private currentLevel: LevelConfig = GameConfig.getLevel(LevelId.WorldOneOne);
     private life: number = GameConfig.INITIAL_LIFE;
@@ -35,8 +41,13 @@ export default class GameManager extends cc.Component {
 
         GameManager.instance = this;
         cc.game.addPersistRootNode(this.node);
+        GameConfig.applyRuntimeTiming(this.targetFrameRate, this.gameSpeed);
         cc.director.getPhysicsManager().enabled = true;
         cc.director.getPhysicsManager().gravity = GameConfig.GRAVITY;
+
+        cc.director.getPhysicsManager().debugDrawFlags = 
+        cc.PhysicsManager.DrawBits.e_aabbBit | 
+        cc.PhysicsManager.DrawBits.e_shapeBit;
     }
 
     protected update(dt: number): void {
@@ -101,6 +112,7 @@ export default class GameManager extends cc.Component {
     }
 
     public beginPlaying(): void {
+        cc.director.resume();
         this.setState(GameState.Playing);
         this.timerRunning = true;
         this.emitStats();

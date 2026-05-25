@@ -30,9 +30,11 @@ export default class GameConfig {
     public static readonly INITIAL_SCORE = 0;
     public static readonly DEFAULT_TIME_LIMIT = 300;
 
+    public static readonly TARGET_FRAME_RATE = 60;
+    public static readonly GAME_SPEED = 1.0;
     public static readonly GRAVITY = cc.v2(0, -1200);
 
-    public static readonly PLAYER_MOVE_SPEED = 260;
+    public static readonly PLAYER_MOVE_SPEED = 200;
     public static readonly PLAYER_JUMP_SPEED = 560;
     public static readonly PLAYER_INVINCIBLE_SECONDS = 1.5;
     public static readonly PLAYER_RESPAWN_DELAY = 1;
@@ -72,5 +74,19 @@ export default class GameConfig {
         }
 
         return GameConfig.LEVELS[0];
+    }
+
+    public static applyRuntimeTiming(targetFrameRate: number = GameConfig.TARGET_FRAME_RATE, gameSpeed: number = GameConfig.GAME_SPEED): void {
+        cc.game.setFrameRate(targetFrameRate);
+        cc.director.getScheduler().setTimeScale(gameSpeed);
+
+        var physicsManager = cc.director.getPhysicsManager();
+        if (physicsManager) {
+            (physicsManager as any).enabledAccumulator = true;
+        }
+
+        if ((cc as any).PhysicsManager) {
+            (cc.PhysicsManager as any).FIXED_TIME_STEP = 1 / targetFrameRate;
+        }
     }
 }

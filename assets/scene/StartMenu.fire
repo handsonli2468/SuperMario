@@ -742,6 +742,8 @@
     "levelSelectSceneName": "LevelSelect",
     "gameOverSceneName": "GameOver",
     "autoPlayBgmInGame": true,
+    "targetFrameRate": 60,
+    "gameSpeed": 1,
     "_id": "75IXVTKsxHr4C73BlAFFgP"
   },
   {

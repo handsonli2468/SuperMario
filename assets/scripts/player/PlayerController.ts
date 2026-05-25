@@ -72,11 +72,25 @@ export default class PlayerController extends cc.Component {
     @property
     public enemyDamageGraceSeconds: number = 0.18;
 
+    @property
+    public maxHorizontalSpeed: number = 220;
+
+    @property
+    public controlEnabledByGameState: boolean = true;
+
+    @property
+    public syncNodeSizeToCollider: boolean = true;
+
+    @property
+    public groundContactToleranceY: number = 6;
+
     private rigidBody: cc.RigidBody = null;
     private collider: cc.PhysicsBoxCollider = null;
     private moveDirection: number = 0;
+    private isLeftPressed: boolean = false;
+    private isRightPressed: boolean = false;
     private facingDirection: number = 1;
-    private groundContactCount: number = 0;
+    private groundContacts: cc.PhysicsCollider[] = [];
     private form: PlayerForm = PlayerForm.Small;
     private state: PlayerMoveState = PlayerMoveState.Idle;
     private isControlEnabled: boolean = true;
@@ -121,6 +135,12 @@ export default class PlayerController extends cc.Component {
             return;
         }
 
+        if (!this.isGamePlaying()) {
+            this.stopMovement();
+            this.updateMoveState();
+            return;
+        }
+
         if (this.node.y < GameConfig.DEATH_Y) {
             this.dieAndRespawn();
             return;
@@ -130,9 +150,45 @@ export default class PlayerController extends cc.Component {
         this.updateMoveState();
     }
 
+    protected lateUpdate(): void {
+        this.applyVisualFootAlignment();
+    }
+
     public setSpawnPoint(spawnPoint: cc.Node): void {
         this.spawnPoint = spawnPoint;
         this.initialPosition = spawnPoint ? spawnPoint.position : this.initialPosition;
+    }
+
+    public setControlEnabled(enabled: boolean): void {
+        this.isControlEnabled = enabled;
+
+        if (!enabled) {
+            this.resetInputState();
+            this.stopMovement();
+        }
+    }
+
+    public stopMovement(): void {
+        if (this.rigidBody) {
+            this.setVelocity(0, this.rigidBody.linearVelocity.y);
+        }
+    }
+
+    public clampLeftBoundary(leftWorldX: number): void {
+        var bodyLeft = this.getBodyWorldLeftX();
+        if (bodyLeft >= leftWorldX) {
+            return;
+        }
+
+        var parent = this.node.parent;
+        var nodeWorld = this.node.convertToWorldSpaceAR(cc.Vec2.ZERO);
+        var targetWorld = cc.v2(nodeWorld.x + leftWorldX - bodyLeft, nodeWorld.y);
+        var targetLocal = parent ? parent.convertToNodeSpaceAR(targetWorld) : targetWorld;
+        this.node.x = targetLocal.x;
+
+        if (this.rigidBody && this.rigidBody.linearVelocity.x < 0) {
+            this.setVelocity(0, this.rigidBody.linearVelocity.y);
+        }
     }
 
     public powerUp(): void {
@@ -142,9 +198,7 @@ export default class PlayerController extends cc.Component {
 
         this.form = PlayerForm.Big;
         EventBus.emit(GameEvent.PlayerPoweredUp, this.form);
-        var wasGrounded = this.isGrounded();
         this.updateColliderForForm();
-        this.groundContactCount = wasGrounded ? 1 : 0;
         this.applyVisualFootAlignment();
         this.playCurrentAnimation();
     }
@@ -161,9 +215,7 @@ export default class PlayerController extends cc.Component {
         if (this.form === PlayerForm.Big) {
             this.form = PlayerForm.Small;
             this.isInvincible = true;
-            var wasGrounded = this.isGrounded();
             this.updateColliderForForm();
-            this.groundContactCount = wasGrounded ? 1 : 0;
             this.applyVisualFootAlignment();
             this.playCurrentAnimation();
 
@@ -188,7 +240,8 @@ export default class PlayerController extends cc.Component {
         this.isDead = true;
         this.isControlEnabled = false;
         this.enemyDamageGraceTimer = 0;
-        this.moveDirection = 0;
+        this.resetInputState();
+        this.clearGroundContacts();
         this.setVelocity(0, this.jumpSpeed * 0.45);
         this.state = PlayerMoveState.Dead;
         this.playCurrentAnimation();
@@ -215,7 +268,8 @@ export default class PlayerController extends cc.Component {
         this.node.position = spawnPosition;
         this.setVelocity(0, 0);
         this.form = PlayerForm.Small;
-        this.groundContactCount = 0;
+        this.resetInputState();
+        this.clearGroundContacts();
         this.enemyDamageGraceTimer = 0;
         this.isDead = false;
         this.isControlEnabled = true;
@@ -257,11 +311,11 @@ export default class PlayerController extends cc.Component {
 
         this.enemyDamageGraceTimer = this.enemyDamageGraceSeconds;
         this.setVelocity(this.rigidBody.linearVelocity.x, bounceSpeed);
-        this.groundContactCount = 0;
+        this.clearGroundContacts();
     }
 
     public isGrounded(): boolean {
-        return this.groundContactCount > 0;
+        return this.groundContacts.length > 0;
     }
 
     public getForm(): PlayerForm {
@@ -298,16 +352,15 @@ export default class PlayerController extends cc.Component {
 
     protected onBeginContact(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {
         if (this.isGroundCollider(otherCollider)) {
-            var worldManifold = contact.getWorldManifold();
-            if (worldManifold.normal.y < -0.5) {
-                this.groundContactCount++;
+            if (this.isStandingContact(contact, otherCollider)) {
+                this.addGroundContact(otherCollider);
             }
         }
     }
 
     protected onEndContact(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {
         if (this.isGroundCollider(otherCollider)) {
-            this.groundContactCount = Math.max(0, this.groundContactCount - 1);
+            this.removeGroundContact(otherCollider);
         }
     }
 
@@ -318,20 +371,20 @@ export default class PlayerController extends cc.Component {
     }
 
     private onKeyDown(event: cc.Event.EventKeyboard): void {
-        if (!this.isControlEnabled) {
+        if (!this.canAcceptInput()) {
             return;
         }
 
         switch (event.keyCode) {
             case cc.macro.KEY.left:
             case cc.macro.KEY.a:
-                this.moveDirection = -1;
-                this.facingDirection = -1;
+                this.isLeftPressed = true;
+                this.refreshMoveDirection();
                 break;
             case cc.macro.KEY.right:
             case cc.macro.KEY.d:
-                this.moveDirection = 1;
-                this.facingDirection = 1;
+                this.isRightPressed = true;
+                this.refreshMoveDirection();
                 break;
             case cc.macro.KEY.up:
             case cc.macro.KEY.w:
@@ -345,26 +398,24 @@ export default class PlayerController extends cc.Component {
         switch (event.keyCode) {
             case cc.macro.KEY.left:
             case cc.macro.KEY.a:
-                if (this.moveDirection < 0) {
-                    this.moveDirection = 0;
-                }
+                this.isLeftPressed = false;
+                this.refreshMoveDirection();
                 break;
             case cc.macro.KEY.right:
             case cc.macro.KEY.d:
-                if (this.moveDirection > 0) {
-                    this.moveDirection = 0;
-                }
+                this.isRightPressed = false;
+                this.refreshMoveDirection();
                 break;
         }
     }
 
     private jump(): void {
-        if (!this.isGrounded() || !this.rigidBody || this.isDead) {
+        if (!this.canAcceptInput() || !this.isGrounded() || !this.rigidBody || this.isDead) {
             return;
         }
 
         this.setVelocity(this.rigidBody.linearVelocity.x, this.jumpSpeed);
-        this.groundContactCount = 0;
+        this.clearGroundContacts();
 
         if (AudioManager.instance) {
             AudioManager.instance.playJump();
@@ -372,11 +423,46 @@ export default class PlayerController extends cc.Component {
     }
 
     private updateVelocity(): void {
-        if (!this.rigidBody || !this.isControlEnabled) {
+        if (!this.rigidBody || !this.canAcceptInput()) {
             return;
         }
 
-        this.setVelocity(this.moveDirection * this.moveSpeed, this.rigidBody.linearVelocity.y);
+        var targetSpeed = this.moveDirection * this.moveSpeed;
+        targetSpeed = cc.misc.clampf(targetSpeed, -this.maxHorizontalSpeed, this.maxHorizontalSpeed);
+        this.setVelocity(targetSpeed, this.rigidBody.linearVelocity.y);
+    }
+
+    private refreshMoveDirection(): void {
+        if (this.isLeftPressed === this.isRightPressed) {
+            this.moveDirection = 0;
+            return;
+        }
+
+        this.moveDirection = this.isLeftPressed ? -1 : 1;
+        this.facingDirection = this.moveDirection;
+    }
+
+    private resetInputState(): void {
+        this.isLeftPressed = false;
+        this.isRightPressed = false;
+        this.moveDirection = 0;
+    }
+
+    private addGroundContact(collider: cc.PhysicsCollider): void {
+        if (this.groundContacts.indexOf(collider) === -1) {
+            this.groundContacts.push(collider);
+        }
+    }
+
+    private removeGroundContact(collider: cc.PhysicsCollider): void {
+        var index = this.groundContacts.indexOf(collider);
+        if (index !== -1) {
+            this.groundContacts.splice(index, 1);
+        }
+    }
+
+    private clearGroundContacts(): void {
+        this.groundContacts.length = 0;
     }
 
     private updateMoveState(): void {
@@ -398,13 +484,27 @@ export default class PlayerController extends cc.Component {
     private playCurrentAnimation(): void {
         if (this.animator) {
             this.animator.play(this.state, this.form, this.facingDirection);
+            this.applyVisualFootAlignment();
         }
     }
 
     private setVelocity(x: number, y: number): void {
         if (this.rigidBody) {
-            this.rigidBody.linearVelocity = cc.v2(x, y);
+            var clampedX = cc.misc.clampf(x, -this.maxHorizontalSpeed, this.maxHorizontalSpeed);
+            this.rigidBody.linearVelocity = cc.v2(clampedX, y);
         }
+    }
+
+    private canAcceptInput(): boolean {
+        return this.isControlEnabled && this.isGamePlaying();
+    }
+
+    private isGamePlaying(): boolean {
+        if (!this.controlEnabledByGameState || !GameManager.instance) {
+            return true;
+        }
+
+        return GameManager.instance.getState() === GameState.Playing;
     }
 
     private isGroundCollider(collider: cc.PhysicsCollider): boolean {
@@ -413,6 +513,27 @@ export default class PlayerController extends cc.Component {
         }
 
         return collider.node.group === GameConfig.GROUP_GROUND || collider.node.group === GameConfig.GROUP_BLOCK;
+    }
+
+    private isStandingContact(contact: cc.PhysicsContact, otherCollider: cc.PhysicsCollider): boolean {
+        var worldManifold = contact.getWorldManifold();
+        if (worldManifold.normal.y < -0.5) {
+            return true;
+        }
+
+        if (this.rigidBody && this.rigidBody.linearVelocity.y > 2) {
+            return false;
+        }
+
+        var boxCollider = otherCollider as cc.PhysicsBoxCollider;
+        if (!boxCollider || !boxCollider.size) {
+            return false;
+        }
+
+        var topLocal = cc.v2(boxCollider.offset.x, boxCollider.offset.y + boxCollider.size.height * 0.5);
+        var otherTopY = otherCollider.node.convertToWorldSpaceAR(topLocal).y;
+        var feetY = this.getFeetWorldY();
+        return feetY >= otherTopY - 1 && feetY <= otherTopY + this.groundContactToleranceY;
     }
 
     private updateColliderForForm(): void {
@@ -489,6 +610,7 @@ export default class PlayerController extends cc.Component {
         }
 
         this.collider = this.getActiveCollider();
+        this.syncNodeSizeWithCollider();
     }
 
     private hasSeparateFormColliders(): boolean {
@@ -523,6 +645,8 @@ export default class PlayerController extends cc.Component {
         if (this.rigidBody) {
             this.rigidBody.linearVelocity = cc.v2(this.rigidBody.linearVelocity.x, Math.max(0, this.rigidBody.linearVelocity.y));
         }
+
+        this.syncNodeSizeWithCollider();
     }
 
     private applyVisualFootAlignment(): void {
@@ -540,6 +664,17 @@ export default class PlayerController extends cc.Component {
         var visualAnchorToBottom = visualHeight * this.visualNode.anchorY;
         var manualOffset = this.form === PlayerForm.Big ? this.bigVisualFootOffsetY : this.smallVisualFootOffsetY;
         this.visualNode.y = colliderBottomLocalY + visualAnchorToBottom + manualOffset;
+    }
+
+    private syncNodeSizeWithCollider(): void {
+        if (!this.syncNodeSizeToCollider) {
+            return;
+        }
+
+        var activeCollider = this.getActiveCollider();
+        if (activeCollider) {
+            this.node.setContentSize(activeCollider.size);
+        }
     }
 
     private getActiveCollider(): cc.PhysicsBoxCollider {

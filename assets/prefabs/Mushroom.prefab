@@ -181,7 +181,12 @@
     "initialDirection": 1,
     "collectScore": 1000,
     "deathY": -800,
-    "_id": ""
+    "_id": "",
+    "scorePopupPrefab": null,
+    "score1000Frame": {
+      "__uuid__": "becc9b54-22f5-43bc-98a1-f980dad2c68a"
+    },
+    "scorePopupOffsetY": 44
   },
   {
     "__type__": "cc.PrefabInfo",

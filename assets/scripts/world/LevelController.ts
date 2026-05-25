@@ -1,5 +1,5 @@
 import GameManager from "../core/GameManager";
-import { GameState } from "../core/GameConfig";
+import GameConfig, { GameState } from "../core/GameConfig";
 
 const { ccclass, property } = cc._decorator;
 
@@ -9,6 +9,8 @@ export default class LevelController extends cc.Component {
     public allowDirectPreview: boolean = true;
 
     protected start(): void {
+        GameConfig.applyRuntimeTiming();
+
         if (!GameManager.instance) {
             cc.warn("[LevelController] Missing GameManager. Add GameManager to a persistent GameServices node in StartMenu.");
             return;

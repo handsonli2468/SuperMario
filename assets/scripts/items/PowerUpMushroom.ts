@@ -1,6 +1,7 @@
 import AudioManager from "../audio/AudioManager";
 import GameConfig from "../core/GameConfig";
 import GameManager from "../core/GameManager";
+import FloatingScorePopup from "../effects/FloatingScorePopup";
 import PlayerController from "../player/PlayerController";
 
 const { ccclass, property } = cc._decorator;
@@ -21,6 +22,15 @@ export default class PowerUpMushroom extends cc.Component {
 
     @property
     public collectScore: number = GameConfig.SCORE_POWER_UP;
+
+    @property(cc.Prefab)
+    public scorePopupPrefab: cc.Prefab = null;
+
+    @property(cc.SpriteFrame)
+    public score1000Frame: cc.SpriteFrame = null;
+
+    @property
+    public scorePopupOffsetY: number = 44;
 
     @property
     public deathY: number = GameConfig.DEATH_Y;
@@ -81,6 +91,12 @@ export default class PowerUpMushroom extends cc.Component {
         }
     }
 
+    public setScorePopupConfig(scorePopupPrefab: cc.Prefab, score1000Frame: cc.SpriteFrame, scorePopupOffsetY: number): void {
+        this.scorePopupPrefab = scorePopupPrefab || this.scorePopupPrefab;
+        this.score1000Frame = score1000Frame || this.score1000Frame;
+        this.scorePopupOffsetY = scorePopupOffsetY;
+    }
+
     private emerge(): void {
         var startPosition = this.node.position;
         var targetPosition = cc.v2(startPosition.x, startPosition.y + this.emergeHeight);
@@ -120,6 +136,8 @@ export default class PowerUpMushroom extends cc.Component {
             GameManager.instance.addScore(this.collectScore);
         }
 
+        this.spawnScorePopup();
+
         if (AudioManager.instance) {
             AudioManager.instance.playPowerUp();
         }
@@ -133,5 +151,29 @@ export default class PowerUpMushroom extends cc.Component {
                 this.node.destroy();
             }
         }, 0);
+    }
+
+    private spawnScorePopup(): void {
+        if (!this.scorePopupPrefab && !this.score1000Frame) {
+            return;
+        }
+
+        var parent = this.node.parent;
+        if (!parent) {
+            return;
+        }
+
+        var popup = this.scorePopupPrefab ? cc.instantiate(this.scorePopupPrefab) : new cc.Node("ScorePopup");
+        var sprite = popup.getComponent(cc.Sprite) || popup.addComponent(cc.Sprite);
+        var floatingScore = popup.getComponent(FloatingScorePopup) || popup.addComponent(FloatingScorePopup);
+
+        floatingScore.sprite = sprite;
+        floatingScore.score1000Frame = floatingScore.score1000Frame || this.score1000Frame;
+        floatingScore.showScore(this.collectScore);
+
+        parent.addChild(popup);
+
+        var worldPosition = this.node.convertToWorldSpaceAR(cc.v2(0, this.scorePopupOffsetY));
+        popup.position = parent.convertToNodeSpaceAR(worldPosition);
     }
 }
