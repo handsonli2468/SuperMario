@@ -27,6 +27,9 @@ export default class PlayerController extends cc.Component {
     @property(PlayerAnimator)
     public animator: PlayerAnimator = null;
 
+    @property(cc.Node)
+    public visualNode: cc.Node = null;
+
     @property(cc.PhysicsBoxCollider)
     public smallCollider: cc.PhysicsBoxCollider = null;
 
@@ -60,6 +63,15 @@ export default class PlayerController extends cc.Component {
     @property
     public colliderFriction: number = 0;
 
+    @property
+    public smallVisualFootOffsetY: number = 0;
+
+    @property
+    public bigVisualFootOffsetY: number = 0;
+
+    @property
+    public enemyDamageGraceSeconds: number = 0.18;
+
     private rigidBody: cc.RigidBody = null;
     private collider: cc.PhysicsBoxCollider = null;
     private moveDirection: number = 0;
@@ -71,6 +83,7 @@ export default class PlayerController extends cc.Component {
     private isInvincible: boolean = false;
     private isDead: boolean = false;
     private initialPosition: cc.Vec2 = cc.v2(0, 0);
+    private enemyDamageGraceTimer: number = 0;
 
     protected onLoad(): void {
         this.rigidBody = this.getComponent(cc.RigidBody);
@@ -83,6 +96,12 @@ export default class PlayerController extends cc.Component {
             this.animator = this.getComponent(PlayerAnimator);
         }
 
+        if (!this.visualNode && this.animator) {
+            this.visualNode = this.animator.node;
+        }
+
+        this.applyVisualFootAlignment();
+
         this.initialPosition = this.spawnPoint ? this.spawnPoint.position : this.node.position;
         cc.systemEvent.on(cc.SystemEvent.EventType.KEY_DOWN, this.onKeyDown, this);
         cc.systemEvent.on(cc.SystemEvent.EventType.KEY_UP, this.onKeyUp, this);
@@ -93,7 +112,11 @@ export default class PlayerController extends cc.Component {
         cc.systemEvent.off(cc.SystemEvent.EventType.KEY_UP, this.onKeyUp, this);
     }
 
-    protected update(): void {
+    protected update(dt: number): void {
+        if (this.enemyDamageGraceTimer > 0) {
+            this.enemyDamageGraceTimer = Math.max(0, this.enemyDamageGraceTimer - dt);
+        }
+
         if (this.isDead) {
             return;
         }
@@ -122,10 +145,15 @@ export default class PlayerController extends cc.Component {
         var wasGrounded = this.isGrounded();
         this.updateColliderForForm();
         this.groundContactCount = wasGrounded ? 1 : 0;
+        this.applyVisualFootAlignment();
         this.playCurrentAnimation();
     }
 
     public hurt(): void {
+        if (this.enemyDamageGraceTimer > 0) {
+            return;
+        }
+
         if (this.isDead || this.isInvincible) {
             return;
         }
@@ -136,6 +164,7 @@ export default class PlayerController extends cc.Component {
             var wasGrounded = this.isGrounded();
             this.updateColliderForForm();
             this.groundContactCount = wasGrounded ? 1 : 0;
+            this.applyVisualFootAlignment();
             this.playCurrentAnimation();
 
             if (this.animator) {
@@ -158,6 +187,7 @@ export default class PlayerController extends cc.Component {
 
         this.isDead = true;
         this.isControlEnabled = false;
+        this.enemyDamageGraceTimer = 0;
         this.moveDirection = 0;
         this.setVelocity(0, this.jumpSpeed * 0.45);
         this.state = PlayerMoveState.Dead;
@@ -186,10 +216,12 @@ export default class PlayerController extends cc.Component {
         this.setVelocity(0, 0);
         this.form = PlayerForm.Small;
         this.groundContactCount = 0;
+        this.enemyDamageGraceTimer = 0;
         this.isDead = false;
         this.isControlEnabled = true;
         this.isInvincible = true;
         this.updateColliderForForm();
+        this.applyVisualFootAlignment();
 
         EventBus.emit(GameEvent.PlayerRespawned, this.node.position);
 
@@ -223,6 +255,7 @@ export default class PlayerController extends cc.Component {
             return;
         }
 
+        this.enemyDamageGraceTimer = this.enemyDamageGraceSeconds;
         this.setVelocity(this.rigidBody.linearVelocity.x, bounceSpeed);
         this.groundContactCount = 0;
     }
@@ -237,6 +270,30 @@ export default class PlayerController extends cc.Component {
 
     public getMoveState(): PlayerMoveState {
         return this.state;
+    }
+
+    public getFeetWorldY(): number {
+        return this.getColliderBottomWorldY();
+    }
+
+    public getBodyWorldLeftX(): number {
+        var collider = this.getActiveCollider();
+        if (!collider) {
+            return this.node.convertToWorldSpaceAR(cc.Vec2.ZERO).x;
+        }
+
+        var localLeft = cc.v2(collider.offset.x - collider.size.width * 0.5, collider.offset.y);
+        return this.node.convertToWorldSpaceAR(localLeft).x;
+    }
+
+    public getBodyWorldRightX(): number {
+        var collider = this.getActiveCollider();
+        if (!collider) {
+            return this.node.convertToWorldSpaceAR(cc.Vec2.ZERO).x;
+        }
+
+        var localRight = cc.v2(collider.offset.x + collider.size.width * 0.5, collider.offset.y);
+        return this.node.convertToWorldSpaceAR(localRight).x;
     }
 
     protected onBeginContact(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {
@@ -466,6 +523,23 @@ export default class PlayerController extends cc.Component {
         if (this.rigidBody) {
             this.rigidBody.linearVelocity = cc.v2(this.rigidBody.linearVelocity.x, Math.max(0, this.rigidBody.linearVelocity.y));
         }
+    }
+
+    private applyVisualFootAlignment(): void {
+        if (!this.visualNode) {
+            return;
+        }
+
+        var activeCollider = this.getActiveCollider();
+        if (!activeCollider) {
+            return;
+        }
+
+        var visualHeight = this.visualNode.height || this.node.height || activeCollider.size.height;
+        var colliderBottomLocalY = activeCollider.offset.y - activeCollider.size.height * 0.5;
+        var visualAnchorToBottom = visualHeight * this.visualNode.anchorY;
+        var manualOffset = this.form === PlayerForm.Big ? this.bigVisualFootOffsetY : this.smallVisualFootOffsetY;
+        this.visualNode.y = colliderBottomLocalY + visualAnchorToBottom + manualOffset;
     }
 
     private getActiveCollider(): cc.PhysicsBoxCollider {

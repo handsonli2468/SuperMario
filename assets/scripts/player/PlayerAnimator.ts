@@ -7,58 +7,114 @@ export default class PlayerAnimator extends cc.Component {
     @property(cc.Sprite)
     public sprite: cc.Sprite = null;
 
-    @property(cc.SpriteFrame)
-    public smallIdleFrame: cc.SpriteFrame = null;
+    @property(cc.Node)
+    public visualNode: cc.Node = null;
 
-    @property(cc.SpriteFrame)
-    public smallJumpFrame: cc.SpriteFrame = null;
+    @property([cc.SpriteFrame])
+    public smallIdleFrames: cc.SpriteFrame[] = [];
 
-    @property(cc.SpriteFrame)
-    public smallDeadFrame: cc.SpriteFrame = null;
+    @property([cc.SpriteFrame])
+    public smallWalkFrames: cc.SpriteFrame[] = [];
 
-    @property(cc.SpriteFrame)
-    public bigIdleFrame: cc.SpriteFrame = null;
+    @property([cc.SpriteFrame])
+    public smallJumpFrames: cc.SpriteFrame[] = [];
 
-    @property(cc.SpriteFrame)
-    public bigJumpFrame: cc.SpriteFrame = null;
+    @property([cc.SpriteFrame])
+    public smallFallFrames: cc.SpriteFrame[] = [];
 
-    @property(cc.Animation)
-    public animation: cc.Animation = null;
+    @property([cc.SpriteFrame])
+    public smallDeadFrames: cc.SpriteFrame[] = [];
+
+    @property([cc.SpriteFrame])
+    public bigIdleFrames: cc.SpriteFrame[] = [];
+
+    @property([cc.SpriteFrame])
+    public bigWalkFrames: cc.SpriteFrame[] = [];
+
+    @property([cc.SpriteFrame])
+    public bigJumpFrames: cc.SpriteFrame[] = [];
+
+    @property([cc.SpriteFrame])
+    public bigFallFrames: cc.SpriteFrame[] = [];
 
     @property
-    public smallWalkAnimationName: string = "small_walk";
+    public idleFrameRate: number = 4;
 
     @property
-    public bigWalkAnimationName: string = "big_walk";
+    public walkFrameRate: number = 10;
+
+    @property
+    public jumpFrameRate: number = 8;
+
+    @property
+    public deadFrameRate: number = 6;
 
     private currentState: PlayerMoveState = PlayerMoveState.Idle;
     private currentForm: PlayerForm = PlayerForm.Small;
-    private currentAnimationName: string = "";
+    private sequenceKey: string = "";
+    private sequenceFrames: cc.SpriteFrame[] = [];
+    private sequenceFrameRate: number = 8;
+    private sequenceFrameIndex: number = 0;
+    private sequenceTimer: number = 0;
+    private sequenceLoop: boolean = true;
+    private baseScaleX: number = 1;
 
     protected onLoad(): void {
         if (!this.sprite) {
             this.sprite = this.getComponent(cc.Sprite);
         }
 
-        if (!this.animation) {
-            this.animation = this.getComponent(cc.Animation);
+        if (!this.visualNode) {
+            this.visualNode = this.sprite ? this.sprite.node : this.node;
         }
 
+        this.baseScaleX = Math.abs(this.visualNode.scaleX || 1);
         this.play(PlayerMoveState.Idle, PlayerForm.Small, 1);
+    }
+
+    protected update(dt: number): void {
+        if (!this.sprite || this.sequenceFrames.length <= 1) {
+            return;
+        }
+
+        this.sequenceTimer += dt;
+        var frameDuration = 1 / Math.max(1, this.sequenceFrameRate);
+
+        while (this.sequenceTimer >= frameDuration) {
+            this.sequenceTimer -= frameDuration;
+
+            if (this.sequenceFrameIndex >= this.sequenceFrames.length - 1) {
+                if (!this.sequenceLoop) {
+                    this.sequenceFrameIndex = this.sequenceFrames.length - 1;
+                    break;
+                }
+
+                this.sequenceFrameIndex = 0;
+            } else {
+                this.sequenceFrameIndex++;
+            }
+
+            this.sprite.spriteFrame = this.sequenceFrames[this.sequenceFrameIndex];
+        }
     }
 
     public play(state: PlayerMoveState, form: PlayerForm, direction: number): void {
         this.currentState = state;
         this.currentForm = form;
-        this.node.scaleX = direction < 0 ? -Math.abs(this.node.scaleX || 1) : Math.abs(this.node.scaleX || 1);
+        this.setFacingDirection(direction);
 
-        if (state === PlayerMoveState.Run) {
-            this.playWalkAnimation(form);
+        var nextKey = form + ":" + state;
+        if (this.sequenceKey === nextKey && this.sequenceFrames.length > 0) {
             return;
         }
 
-        this.stopAnimation();
-        this.setStaticFrame(state, form);
+        var frames = this.getFramesForState(state, form);
+        if (frames.length > 0) {
+            this.playFrameSequence(nextKey, frames, this.getFrameRateForState(state), this.shouldLoopState(state));
+            return;
+        }
+
+        this.clearFrameSequence();
     }
 
     public playHurtBlink(duration: number): void {
@@ -76,46 +132,73 @@ export default class PlayerAnimator extends cc.Component {
         return this.currentForm;
     }
 
-    private playWalkAnimation(form: PlayerForm): void {
-        var animationName = form === PlayerForm.Big ? this.bigWalkAnimationName : this.smallWalkAnimationName;
-        if (!this.animation || !animationName) {
-            this.setStaticFrame(PlayerMoveState.Idle, form);
-            return;
-        }
+    private playFrameSequence(key: string, frames: cc.SpriteFrame[], frameRate: number, loop: boolean): void {
+        this.sequenceKey = key;
+        this.sequenceFrames = frames;
+        this.sequenceFrameRate = frameRate;
+        this.sequenceLoop = loop;
+        this.sequenceFrameIndex = 0;
+        this.sequenceTimer = 0;
 
-        if (this.currentAnimationName === animationName) {
-            return;
+        if (this.sprite && this.sequenceFrames.length > 0) {
+            this.sprite.spriteFrame = this.sequenceFrames[0];
         }
-
-        this.currentAnimationName = animationName;
-        this.animation.play(animationName);
     }
 
-    private stopAnimation(): void {
-        if (this.animation && this.currentAnimationName) {
-            this.animation.stop(this.currentAnimationName);
-        }
-
-        this.currentAnimationName = "";
+    private clearFrameSequence(): void {
+        this.sequenceKey = "";
+        this.sequenceFrames = [];
+        this.sequenceFrameIndex = 0;
+        this.sequenceTimer = 0;
     }
 
-    private setStaticFrame(state: PlayerMoveState, form: PlayerForm): void {
-        if (!this.sprite) {
-            return;
+    private getFramesForState(state: PlayerMoveState, form: PlayerForm): cc.SpriteFrame[] {
+        var isBig = form === PlayerForm.Big;
+
+        if (state === PlayerMoveState.Run) {
+            return isBig ? this.bigWalkFrames : this.smallWalkFrames;
         }
 
-        var nextFrame: cc.SpriteFrame = null;
+        if (state === PlayerMoveState.Jump) {
+            return isBig ? this.bigJumpFrames : this.smallJumpFrames;
+        }
+
+        if (state === PlayerMoveState.Fall) {
+            return isBig ? this.bigFallFrames : this.smallFallFrames;
+        }
 
         if (state === PlayerMoveState.Dead) {
-            nextFrame = this.smallDeadFrame || this.smallIdleFrame;
-        } else if (state === PlayerMoveState.Jump || state === PlayerMoveState.Fall) {
-            nextFrame = form === PlayerForm.Big ? this.bigJumpFrame : this.smallJumpFrame;
-        } else {
-            nextFrame = form === PlayerForm.Big ? this.bigIdleFrame : this.smallIdleFrame;
+            return this.smallDeadFrames;
         }
 
-        if (nextFrame) {
-            this.sprite.spriteFrame = nextFrame;
+        return isBig ? this.bigIdleFrames : this.smallIdleFrames;
+    }
+
+    private getFrameRateForState(state: PlayerMoveState): number {
+        if (state === PlayerMoveState.Run) {
+            return this.walkFrameRate;
         }
+
+        if (state === PlayerMoveState.Jump || state === PlayerMoveState.Fall) {
+            return this.jumpFrameRate;
+        }
+
+        if (state === PlayerMoveState.Dead) {
+            return this.deadFrameRate;
+        }
+
+        return this.idleFrameRate;
+    }
+
+    private shouldLoopState(state: PlayerMoveState): boolean {
+        return state === PlayerMoveState.Idle || state === PlayerMoveState.Run;
+    }
+
+    private setFacingDirection(direction: number): void {
+        if (!this.visualNode) {
+            return;
+        }
+
+        this.visualNode.scaleX = direction < 0 ? -this.baseScaleX : this.baseScaleX;
     }
 }

@@ -28,6 +28,12 @@ export default class EnemyBase extends cc.Component {
     public stompMinHeight: number = 8;
 
     @property
+    public stompTolerance: number = 8;
+
+    @property
+    public stompHorizontalTolerance: number = 4;
+
+    @property
     public turnOnBlockSide: boolean = true;
 
     @property
@@ -72,7 +78,10 @@ export default class EnemyBase extends cc.Component {
         }
 
         this.rigidBody.linearVelocity = cc.v2(this.direction * this.moveSpeed, this.rigidBody.linearVelocity.y);
-        this.node.scaleX = this.direction < 0 ? -Math.abs(this.node.scaleX || 1) : Math.abs(this.node.scaleX || 1);
+
+        if (this.animator) {
+            this.animator.setFacingDirection(this.direction);
+        }
     }
 
     public setDirection(direction: number): void {
@@ -159,9 +168,20 @@ export default class EnemyBase extends cc.Component {
             return false;
         }
 
-        var playerWorldPosition = player.node.convertToWorldSpaceAR(cc.Vec2.ZERO);
-        var enemyWorldPosition = this.node.convertToWorldSpaceAR(cc.Vec2.ZERO);
-        return playerWorldPosition.y > enemyWorldPosition.y + this.stompMinHeight;
+        if (!this.isHorizontallyOverlappingPlayer(player)) {
+            return false;
+        }
+
+        return player.getFeetWorldY() >= this.getHeadWorldY() - this.stompTolerance;
+    }
+
+    public getHeadWorldY(): number {
+        if (!this.collider) {
+            return this.node.convertToWorldSpaceAR(cc.Vec2.ZERO).y + this.stompMinHeight;
+        }
+
+        var localTop = cc.v2(this.collider.offset.x, this.collider.offset.y + this.collider.size.height * 0.5);
+        return this.node.convertToWorldSpaceAR(localTop).y;
     }
 
     protected isSolidCollider(collider: cc.PhysicsCollider): boolean {
@@ -177,6 +197,20 @@ export default class EnemyBase extends cc.Component {
         var verticalDistance = Math.abs(solidWorldPosition.y - enemyWorldPosition.y);
 
         return solidIsOnMovingSide && verticalDistance < 48;
+    }
+
+    private isHorizontallyOverlappingPlayer(player: PlayerController): boolean {
+        if (!this.collider) {
+            return true;
+        }
+
+        var enemyLeft = this.node.convertToWorldSpaceAR(cc.v2(this.collider.offset.x - this.collider.size.width * 0.5, this.collider.offset.y)).x;
+        var enemyRight = this.node.convertToWorldSpaceAR(cc.v2(this.collider.offset.x + this.collider.size.width * 0.5, this.collider.offset.y)).x;
+        var playerLeft = player.getBodyWorldLeftX();
+        var playerRight = player.getBodyWorldRightX();
+
+        return playerRight >= enemyLeft - this.stompHorizontalTolerance
+            && playerLeft <= enemyRight + this.stompHorizontalTolerance;
     }
 
     private turnAround(): void {

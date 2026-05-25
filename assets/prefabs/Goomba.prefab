@@ -16,27 +16,25 @@
     "_name": "Goomba",
     "_objFlags": 0,
     "_parent": null,
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 2
+      }
+    ],
     "_active": true,
     "_components": [
       {
-        "__id__": 2
-      },
-      {
-        "__id__": 3
-      },
-      {
-        "__id__": 4
-      },
-      {
-        "__id__": 5
-      },
-      {
         "__id__": 6
+      },
+      {
+        "__id__": 7
+      },
+      {
+        "__id__": 8
       }
     ],
     "_prefab": {
-      "__id__": 7
+      "__id__": 9
     },
     "_opacity": 255,
     "_color": {
@@ -48,8 +46,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 20,
-      "height": 24
+      "width": 40,
+      "height": 48
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -86,11 +84,78 @@
     "_id": ""
   },
   {
+    "__type__": "cc.Node",
+    "_name": "Visual",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 3
+      },
+      {
+        "__id__": 4
+      }
+    ],
+    "_prefab": {
+      "__id__": 5
+    },
+    "_opacity": 255,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 40,
+      "height": 48
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_trs": {
+      "__type__": "TypedArray",
+      "ctor": "Float64Array",
+      "array": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "_eulerAngles": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_skewX": 0,
+    "_skewY": 0,
+    "_is3DNode": false,
+    "_groupIndex": 0,
+    "groupIndex": 0,
+    "_id": ""
+  },
+  {
     "__type__": "cc.Sprite",
     "_name": "",
     "_objFlags": 0,
     "node": {
-      "__id__": 1
+      "__id__": 2
     },
     "_enabled": true,
     "_materials": [
@@ -104,7 +169,7 @@
       "__uuid__": "872ec234-6d4b-44e8-8fbd-bd2bf6f0e686"
     },
     "_type": 0,
-    "_sizeMode": 1,
+    "_sizeMode": 0,
     "_fillType": 0,
     "_fillCenter": {
       "__type__": "cc.Vec2",
@@ -118,6 +183,51 @@
       "__uuid__": "0b33c435-d45f-4d5b-9916-c16af0251c32"
     },
     "_id": ""
+  },
+  {
+    "__type__": "01ff8DB8eZIypr7CZHWszBm",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 2
+    },
+    "_enabled": true,
+    "sprite": {
+      "__id__": 3
+    },
+    "visualNode": {
+      "__id__": 2
+    },
+    "idleFrame": null,
+    "deadFrame": null,
+    "walkFrames": [
+      {
+        "__uuid__": "872ec234-6d4b-44e8-8fbd-bd2bf6f0e686"
+      }
+    ],
+    "deadFrames": [
+      {
+        "__uuid__": "240f56c0-8abf-4738-b187-c1c29b6b43fe"
+      }
+    ],
+    "walkFrameRate": 2,
+    "deadFrameRate": 8,
+    "mirrorSingleWalkFrame": true,
+    "mirrorFrameRate": 6,
+    "animation": null,
+    "walkAnimationName": "goomba_walk",
+    "_id": ""
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 1
+    },
+    "asset": {
+      "__id__": 0
+    },
+    "fileId": "05C3LLcFVPNo+FRX2M9fGZ",
+    "sync": false
   },
   {
     "__type__": "cc.RigidBody",
@@ -155,7 +265,7 @@
     "tag": 0,
     "_density": 1,
     "_sensor": false,
-    "_friction": 0.2,
+    "_friction": 0,
     "_restitution": 0,
     "body": null,
     "_offset": {
@@ -165,30 +275,9 @@
     },
     "_size": {
       "__type__": "cc.Size",
-      "width": 20,
-      "height": 24
+      "width": 40,
+      "height": 48
     },
-    "_id": ""
-  },
-  {
-    "__type__": "01ff8DB8eZIypr7CZHWszBm",
-    "_name": "",
-    "_objFlags": 0,
-    "node": {
-      "__id__": 1
-    },
-    "_enabled": true,
-    "sprite": {
-      "__id__": 2
-    },
-    "idleFrame": {
-      "__uuid__": "872ec234-6d4b-44e8-8fbd-bd2bf6f0e686"
-    },
-    "deadFrame": {
-      "__uuid__": "240f56c0-8abf-4738-b187-c1c29b6b43fe"
-    },
-    "animation": null,
-    "walkAnimationName": "goomba_walk",
     "_id": ""
   },
   {
@@ -205,9 +294,14 @@
     "removeDelay": 0.35,
     "stompBounceSpeed": 420,
     "stompMinHeight": 8,
+    "stompTolerance": 8,
+    "stompHorizontalTolerance": 4,
     "turnOnBlockSide": true,
+    "turnCooldown": 0.12,
+    "turnNudgeDistance": 2,
+    "colliderFriction": 0,
     "animator": {
-      "__id__": 5
+      "__id__": 4
     },
     "goombaMoveSpeed": 80,
     "_id": ""
