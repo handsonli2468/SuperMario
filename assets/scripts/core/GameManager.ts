@@ -1,4 +1,5 @@
 import AudioManager from "../audio/AudioManager";
+import FirebaseService from "../firebase/FirebaseService";
 import EventBus, { GameEvent } from "./EventBus";
 import GameConfig, { GameState, LevelId, LevelConfig } from "./GameConfig";
 
@@ -193,6 +194,7 @@ export default class GameManager extends cc.Component {
         this.timerRunning = false;
         this.setState(GameState.LevelClear);
         EventBus.emit(GameEvent.LevelClear, this.score);
+        this.saveLevelClearProgress();
 
         if (AudioManager.instance) {
             AudioManager.instance.playLevelClear();
@@ -246,6 +248,18 @@ export default class GameManager extends cc.Component {
         EventBus.emit(GameEvent.ScoreChanged, this.score);
         EventBus.emit(GameEvent.LifeChanged, this.life);
         EventBus.emit(GameEvent.TimerChanged, Math.ceil(this.timeRemaining));
+    }
+
+    private saveLevelClearProgress(): void {
+        var levelId = this.currentLevel ? this.currentLevel.id : LevelId.WorldOneOne;
+        var nextLevelId = GameConfig.getNextLevelId(levelId);
+        var finalScore = this.score;
+
+        FirebaseService.markLevelCompleted(levelId, nextLevelId, finalScore)
+            .then(() => FirebaseService.submitLeaderboardScore(levelId, finalScore))
+            .catch((error) => {
+                cc.warn("[GameManager] Failed to save level clear progress.", error);
+            });
     }
 
     private loadScene(sceneName: string, onLoaded?: Function): void {

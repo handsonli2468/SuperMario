@@ -47,9 +47,7 @@ if (!fs.existsSync(envPath)) {
 }
 
 const env = parseEnv(fs.readFileSync(envPath, "utf8"));
-const ts = `import { FirebaseWebConfig } from "./FirebaseConfig";
-
-var FirebaseConfigEnv: FirebaseWebConfig = {
+const ts = `var FirebaseConfigEnv = {
     apiKey: ${quote(requireValue(env, "FIREBASE_API_KEY"))},
     authDomain: ${quote(requireValue(env, "FIREBASE_AUTH_DOMAIN"))},
     databaseURL: ${quote(requireValue(env, "FIREBASE_DATABASE_URL"))},

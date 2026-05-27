@@ -9,6 +9,7 @@ export enum GameState {
 
 export enum LevelId {
     WorldOneOne = "world_1_1",
+    WorldOneTwo = "world_1_2",
 }
 
 export interface LevelConfig {
@@ -64,7 +65,25 @@ export default class GameConfig {
             mapWidth: 4200,
             spawnPosition: cc.v2(120, 120),
         },
+        {
+            id: LevelId.WorldOneTwo,
+            displayName: "World 1-2",
+            sceneName: GameConfig.GAME_SCENE,
+            timeLimit: GameConfig.DEFAULT_TIME_LIMIT,
+            mapWidth: 4200,
+            spawnPosition: cc.v2(120, 120),
+        },
     ];
+
+    public static getNextLevelId(levelId: LevelId | string): LevelId {
+        for (var i = 0; i < GameConfig.LEVELS.length - 1; i++) {
+            if (GameConfig.LEVELS[i].id === levelId) {
+                return GameConfig.LEVELS[i + 1].id;
+            }
+        }
+
+        return null;
+    }
 
     public static getLevel(levelId: LevelId | string): LevelConfig {
         for (var i = 0; i < GameConfig.LEVELS.length; i++) {
