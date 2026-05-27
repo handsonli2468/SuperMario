@@ -68,7 +68,7 @@ export default class GameConfig {
         {
             id: LevelId.WorldOneTwo,
             displayName: "World 1-2",
-            sceneName: GameConfig.GAME_SCENE,
+            sceneName: "Game_1_2",
             timeLimit: GameConfig.DEFAULT_TIME_LIMIT,
             mapWidth: 4200,
             spawnPosition: cc.v2(120, 120),

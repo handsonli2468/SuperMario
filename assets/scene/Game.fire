@@ -6431,8 +6431,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        322.998,
-        -11.742,
+        326.287,
+        33.194,
         0,
         0,
         0,
@@ -6499,7 +6499,7 @@
       "ctor": "Float64Array",
       "array": [
         0,
-        0,
+        -0.11400000000000077,
         0,
         0,
         0,
@@ -8917,6 +8917,7 @@
     "scorePrefix": "SCORE ",
     "lifePrefix": "LIFE ",
     "timerPrefix": "TIME ",
+    "createStylizedHud": true,
     "_id": "c5FmNPRShAmYnXzZiH2ez+"
   },
   {

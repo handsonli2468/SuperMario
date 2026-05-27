@@ -48,7 +48,19 @@ export default class HUDController extends cc.Component {
     @property
     public timerPrefix: string = "TIME ";
 
+    @property
+    public createStylizedHud: boolean = true;
+
+    private hudRoot: cc.Node = null;
+    private stylizedLifeValueLabel: cc.Label = null;
+    private stylizedScoreValueLabel: cc.Label = null;
+    private stylizedTimerValueLabel: cc.Label = null;
+
     protected onLoad(): void {
+        if (this.createStylizedHud) {
+            this.createStylizedGameHud();
+        }
+
         if (this.pauseButton) {
             this.pauseButton.node.on("click", this.onPauseClicked, this);
         }
@@ -137,17 +149,29 @@ export default class HUDController extends cc.Component {
         if (this.scoreLabel) {
             this.scoreLabel.string = this.scorePrefix + this.padNumber(score, 6);
         }
+
+        if (this.stylizedScoreValueLabel) {
+            this.stylizedScoreValueLabel.string = this.padNumber(score, 6);
+        }
     }
 
     private onLifeChanged(life: number): void {
         if (this.lifeLabel) {
             this.lifeLabel.string = this.lifePrefix + life.toString();
         }
+
+        if (this.stylizedLifeValueLabel) {
+            this.stylizedLifeValueLabel.string = life.toString();
+        }
     }
 
     private onTimerChanged(timeRemaining: number): void {
         if (this.timerLabel) {
             this.timerLabel.string = this.timerPrefix + Math.max(0, timeRemaining).toString();
+        }
+
+        if (this.stylizedTimerValueLabel) {
+            this.stylizedTimerValueLabel.string = this.padNumber(Math.max(0, timeRemaining), 3);
         }
     }
 
@@ -196,30 +220,36 @@ export default class HUDController extends cc.Component {
         panel.addComponent(cc.BlockInputEvents);
 
         var background = panel.addComponent(cc.Graphics);
-        background.fillColor = cc.color(10, 24, 32, 150);
+        background.fillColor = cc.color(18, 34, 44, 116);
         background.rect(-panel.width * 0.5, -panel.height * 0.5, panel.width, panel.height);
         background.fill();
 
         var content = new cc.Node("LevelClearContent");
         content.parent = panel;
-        content.width = 760;
-        content.height = 360;
+        content.width = 720;
+        content.height = 390;
         content.position = cc.Vec2.ZERO;
         this.applyUiGroup(content);
         this.addCenterWidget(content);
+        this.drawPanelBox(content, cc.color(14, 24, 32, 228), cc.color(255, 202, 86));
 
-        var title = this.createPanelLabel("LEVEL CLEARED!", 46, cc.v2(0, 98));
+        var title = this.createPanelLabel("LEVEL CLEARED!", 46, cc.v2(0, 118));
+        title.color = cc.color(255, 236, 170);
         title.parent = content;
 
-        var score = this.createPanelLabel("TIME 000 x 50 = 000000", 32, cc.v2(0, 10));
+        var score = this.createPanelLabel("TIME 000 x 50 = 000000", 30, cc.v2(0, 20));
         score.parent = content;
         this.levelClearScoreLabel = score.getComponent(cc.Label);
 
-        var retry = this.createPanelButton("RETRY", cc.v2(-92, -122));
+        var hint = this.createPanelLabel("PROGRESS SAVED  |  SCORE SUBMITTED", 18, cc.v2(0, -70));
+        hint.color = cc.color(160, 220, 255);
+        hint.parent = content;
+
+        var retry = this.createPanelButton("RETRY", cc.v2(-110, -136));
         retry.parent = content;
         this.levelClearRetryButton = retry.getComponent(cc.Button);
 
-        var menu = this.createPanelButton("LEVELS", cc.v2(92, -122));
+        var menu = this.createPanelButton("LEVELS", cc.v2(110, -136));
         menu.parent = content;
         this.levelClearMenuButton = menu.getComponent(cc.Button);
 
@@ -292,6 +322,7 @@ export default class HUDController extends cc.Component {
         label.lineHeight = fontSize + 4;
         label.horizontalAlign = cc.Label.HorizontalAlign.CENTER;
         label.verticalAlign = cc.Label.VerticalAlign.CENTER;
+        label.enableBold = true;
 
         return node;
     }
@@ -310,23 +341,166 @@ export default class HUDController extends cc.Component {
     private createPanelButton(text: string, position: cc.Vec2): cc.Node {
         var node = new cc.Node(text + "Button");
         node.position = position;
-        node.width = 132;
-        node.height = 46;
-        node.color = cc.color(120, 120, 120);
+        node.width = 160;
+        node.height = 52;
+        node.color = cc.Color.WHITE;
         this.applyUiGroup(node);
 
         var background = node.addComponent(cc.Graphics);
-        background.fillColor = cc.color(120, 120, 120, 255);
-        background.rect(-node.width * 0.5, -node.height * 0.5, node.width, node.height);
-        background.fill();
+        this.drawPixelButton(background, cc.size(node.width, node.height), cc.color(64, 176, 245), cc.color(18, 100, 182));
 
         var button = node.addComponent(cc.Button);
-        button.transition = cc.Button.Transition.COLOR;
+        button.transition = cc.Button.Transition.SCALE;
+        button.zoomScale = 0.95;
+        button.duration = 0.08;
 
-        var labelNode = this.createPanelLabel(text, 22, cc.Vec2.ZERO);
+        var labelNode = this.createPanelLabel(text, 24, cc.Vec2.ZERO);
         labelNode.parent = node;
 
         return node;
+    }
+
+    private createStylizedGameHud(): void {
+        this.hideLegacyHudNodes();
+
+        var parent = this.getOverlayParent();
+        this.hudRoot = new cc.Node("StylizedHUD");
+        this.hudRoot.parent = parent;
+        this.hudRoot.setContentSize(820, 64);
+        this.hudRoot.position = this.getHudRootPosition(parent);
+        this.hudRoot.zIndex = 800;
+        this.applyUiGroup(this.hudRoot);
+
+        var bar = this.hudRoot.addComponent(cc.Graphics);
+        bar.fillColor = cc.color(8, 18, 28, 132);
+        bar.roundRect(-410, -32, 820, 64, 8);
+        bar.fill();
+        bar.strokeColor = cc.color(255, 255, 255, 58);
+        bar.lineWidth = 2;
+        bar.roundRect(-410, -32, 820, 64, 8);
+        bar.stroke();
+
+        this.stylizedLifeValueLabel = this.createHudStat("LIFE", "3", cc.v2(-315, 0), cc.color(255, 98, 92), 150);
+        this.stylizedScoreValueLabel = this.createHudStat("SCORE", "000000", cc.v2(-92, 0), cc.color(255, 215, 92), 230);
+        this.stylizedTimerValueLabel = this.createHudStat("TIME", "300", cc.v2(150, 0), cc.color(110, 218, 255), 150);
+
+        if (this.pauseButton) {
+            this.pauseButton.node.active = true;
+            this.pauseButton.node.parent = this.hudRoot;
+            this.pauseButton.node.position = cc.v2(350, 0);
+            this.pauseButton.node.setContentSize(86, 40);
+            this.restyleExistingPauseButton();
+        }
+    }
+
+    private getHudRootPosition(parent: cc.Node): cc.Vec2 {
+        var cameraCenter = this.getOverlayCenterPosition(parent);
+        var visibleHeight = parent && parent.height > 0 ? parent.height : 640;
+        return cc.v2(cameraCenter.x, cameraCenter.y + visibleHeight * 0.5 - 42);
+    }
+
+    private createHudStat(title: string, value: string, position: cc.Vec2, accent: cc.Color, width: number): cc.Label {
+        var node = new cc.Node(title + "HudStat");
+        node.parent = this.hudRoot;
+        node.position = position;
+        node.setContentSize(width, 46);
+        this.applyUiGroup(node);
+
+        var graphics = node.addComponent(cc.Graphics);
+        graphics.fillColor = cc.color(18, 31, 43, 218);
+        graphics.roundRect(-width * 0.5, -23, width, 46, 6);
+        graphics.fill();
+        graphics.fillColor = accent;
+        graphics.rect(-width * 0.5, -23, 7, 46);
+        graphics.fill();
+        graphics.strokeColor = cc.color(255, 255, 255, 70);
+        graphics.lineWidth = 2;
+        graphics.roundRect(-width * 0.5, -23, width, 46, 6);
+        graphics.stroke();
+
+        var titleX = -width * 0.5 + 45;
+        var valueX = title === "SCORE" ? 34 : 32;
+
+        var titleLabel = this.createPanelLabel(title, 13, cc.v2(titleX, 9));
+        titleLabel.color = cc.color(188, 207, 220);
+        titleLabel.parent = node;
+
+        var valueNode = this.createPanelLabel(value, title === "SCORE" ? 25 : 24, cc.v2(valueX, -8));
+        valueNode.color = cc.Color.WHITE;
+        valueNode.parent = node;
+        return valueNode.getComponent(cc.Label);
+    }
+
+    private hideLegacyHudNodes(): void {
+        if (this.lifeLabel && this.lifeLabel.node) {
+            this.lifeLabel.node.active = false;
+        }
+        if (this.scoreLabel && this.scoreLabel.node) {
+            this.scoreLabel.node.active = false;
+        }
+        if (this.timerLabel && this.timerLabel.node) {
+            this.timerLabel.node.active = false;
+        }
+    }
+
+    private restyleExistingPauseButton(): void {
+        if (!this.pauseButton || !this.pauseButton.node) {
+            return;
+        }
+
+        var graphics = this.pauseButton.node.getComponent(cc.Graphics) || this.pauseButton.node.addComponent(cc.Graphics);
+        this.drawPixelButton(graphics, cc.size(86, 40), cc.color(248, 158, 70), cc.color(202, 82, 22));
+
+        var sprite = this.pauseButton.node.getComponent(cc.Sprite);
+        if (sprite) {
+            sprite.enabled = false;
+        }
+
+        var widget = this.pauseButton.node.getComponent(cc.Widget);
+        if (widget) {
+            widget.enabled = false;
+        }
+
+        if (this.pauseButtonLabel) {
+            this.pauseButtonLabel.fontSize = 17;
+            this.pauseButtonLabel.lineHeight = 21;
+            this.pauseButtonLabel.enableBold = true;
+            this.pauseButtonLabel.node.color = cc.Color.WHITE;
+            this.pauseButtonLabel.node.position = cc.Vec2.ZERO;
+        }
+    }
+
+    private drawPanelBox(node: cc.Node, fillColor: cc.Color, strokeColor: cc.Color): void {
+        var graphics = node.addComponent(cc.Graphics);
+        graphics.fillColor = fillColor;
+        graphics.roundRect(-node.width * 0.5, -node.height * 0.5, node.width, node.height, 10);
+        graphics.fill();
+        graphics.strokeColor = cc.Color.BLACK;
+        graphics.lineWidth = 6;
+        graphics.roundRect(-node.width * 0.5, -node.height * 0.5, node.width, node.height, 10);
+        graphics.stroke();
+        graphics.strokeColor = strokeColor;
+        graphics.lineWidth = 3;
+        graphics.roundRect(-node.width * 0.5 + 16, -node.height * 0.5 + 16, node.width - 32, node.height - 32, 6);
+        graphics.stroke();
+    }
+
+    private drawPixelButton(graphics: cc.Graphics, size: cc.Size, topColor: cc.Color, bottomColor: cc.Color): void {
+        graphics.clear();
+        graphics.fillColor = topColor;
+        graphics.roundRect(-size.width * 0.5, -size.height * 0.5, size.width, size.height, 4);
+        graphics.fill();
+        graphics.fillColor = bottomColor;
+        graphics.rect(-size.width * 0.5, -size.height * 0.5, size.width, size.height * 0.3);
+        graphics.fill();
+        graphics.strokeColor = cc.Color.BLACK;
+        graphics.lineWidth = 4;
+        graphics.roundRect(-size.width * 0.5, -size.height * 0.5, size.width, size.height, 4);
+        graphics.stroke();
+        graphics.strokeColor = cc.color(255, 255, 255, 140);
+        graphics.lineWidth = 2;
+        graphics.roundRect(-size.width * 0.5 + 8, -size.height * 0.5 + 8, size.width - 16, size.height - 16, 2);
+        graphics.stroke();
     }
 
     private padNumber(value: number, length: number): string {
