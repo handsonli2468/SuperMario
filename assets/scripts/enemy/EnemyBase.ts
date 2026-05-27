@@ -52,7 +52,7 @@ export default class EnemyBase extends cc.Component {
     protected collider: cc.PhysicsBoxCollider = null;
     protected direction: number = -1;
     protected isDead: boolean = false;
-    private isMovementPaused: boolean = false;
+    protected isMovementPaused: boolean = false;
     private lastTurnTime: number = -999;
     private pendingNudge: number = 0;
 
@@ -126,6 +126,43 @@ export default class EnemyBase extends cc.Component {
 
         if (player) {
             player.bounceFromEnemy(this.stompBounceSpeed);
+        }
+
+        if (GameManager.instance) {
+            GameManager.instance.addScore(this.scoreValue);
+        }
+
+        if (AudioManager.instance) {
+            AudioManager.instance.playStomp();
+        }
+
+        EventBus.emit(GameEvent.EnemyKilled, this);
+
+        this.scheduleOnce(() => {
+            if (cc.isValid(this.node)) {
+                this.node.destroy();
+            }
+        }, this.removeDelay);
+    }
+
+    public killByShell(): void {
+        if (this.isDead) {
+            return;
+        }
+
+        this.isDead = true;
+
+        if (this.rigidBody) {
+            this.rigidBody.linearVelocity = cc.Vec2.ZERO;
+            this.rigidBody.enabledContactListener = false;
+        }
+
+        if (this.collider) {
+            this.collider.enabled = false;
+        }
+
+        if (this.animator) {
+            this.animator.playDead();
         }
 
         if (GameManager.instance) {
