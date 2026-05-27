@@ -45,9 +45,9 @@ export default class GameManager extends cc.Component {
         cc.director.getPhysicsManager().enabled = true;
         cc.director.getPhysicsManager().gravity = GameConfig.GRAVITY;
 
-        cc.director.getPhysicsManager().debugDrawFlags = 
-        cc.PhysicsManager.DrawBits.e_aabbBit | 
-        cc.PhysicsManager.DrawBits.e_shapeBit;
+        // cc.director.getPhysicsManager().debugDrawFlags = 
+        // cc.PhysicsManager.DrawBits.e_aabbBit | 
+        // cc.PhysicsManager.DrawBits.e_shapeBit;
     }
 
     protected update(dt: number): void {
