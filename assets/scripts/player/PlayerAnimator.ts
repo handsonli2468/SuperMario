@@ -49,6 +49,12 @@ export default class PlayerAnimator extends cc.Component {
     @property
     public deadFrameRate: number = 6;
 
+    @property
+    public powerUpBlinkFrameRate: number = 12;
+
+    @property
+    public bigVisualScale: number = 1;
+
     private currentState: PlayerMoveState = PlayerMoveState.Idle;
     private currentForm: PlayerForm = PlayerForm.Small;
     private sequenceKey: string = "";
@@ -58,6 +64,7 @@ export default class PlayerAnimator extends cc.Component {
     private sequenceTimer: number = 0;
     private sequenceLoop: boolean = true;
     private baseScaleX: number = 1;
+    private baseScaleY: number = 1;
 
     protected onLoad(): void {
         if (!this.sprite) {
@@ -69,6 +76,7 @@ export default class PlayerAnimator extends cc.Component {
         }
 
         this.baseScaleX = Math.abs(this.visualNode.scaleX || 1);
+        this.baseScaleY = Math.abs(this.visualNode.scaleY || 1);
         this.play(PlayerMoveState.Idle, PlayerForm.Small, 1);
     }
 
@@ -124,6 +132,51 @@ export default class PlayerAnimator extends cc.Component {
         this.node.runAction(cc.sequence(blink, show));
     }
 
+    public playPowerUpTransform(duration: number, onFinished?: Function): void {
+        this.clearFrameSequence();
+        this.node.stopAllActions();
+        this.node.opacity = 255;
+
+        var smallFrame = this.getFirstAvailableFrame(PlayerForm.Small);
+        var bigFrame = this.getFirstAvailableFrame(PlayerForm.Big);
+        if (!this.sprite || !smallFrame || !bigFrame) {
+            if (onFinished) {
+                onFinished();
+            }
+            return;
+        }
+
+        var blinkCount = Math.max(2, Math.floor(duration * this.powerUpBlinkFrameRate));
+        var stepDuration = duration / blinkCount;
+        var actions: cc.FiniteTimeAction[] = [];
+
+        for (var i = 0; i < blinkCount; i++) {
+            var frame = i % 2 === 0 ? bigFrame : smallFrame;
+            var form = i % 2 === 0 ? PlayerForm.Big : PlayerForm.Small;
+            actions.push(this.createSetFrameAction(frame, form));
+            actions.push(cc.delayTime(stepDuration));
+        }
+
+        actions.push(cc.callFunc(() => {
+            this.sprite.spriteFrame = bigFrame;
+            this.applyVisualScale(PlayerForm.Big);
+            if (onFinished) {
+                onFinished();
+            }
+        }));
+
+        this.node.runAction(cc.sequence(actions));
+    }
+
+    private createSetFrameAction(frame: cc.SpriteFrame, form: PlayerForm): cc.FiniteTimeAction {
+        return cc.callFunc(() => {
+            if (this.sprite) {
+                this.sprite.spriteFrame = frame;
+            }
+            this.applyVisualScale(form);
+        });
+    }
+
     public getState(): PlayerMoveState {
         return this.currentState;
     }
@@ -150,6 +203,21 @@ export default class PlayerAnimator extends cc.Component {
         this.sequenceFrames = [];
         this.sequenceFrameIndex = 0;
         this.sequenceTimer = 0;
+    }
+
+    private getFirstAvailableFrame(form: PlayerForm): cc.SpriteFrame {
+        var isBig = form === PlayerForm.Big;
+        var frameGroups = isBig
+            ? [this.bigIdleFrames, this.bigWalkFrames, this.bigJumpFrames, this.bigFallFrames]
+            : [this.smallIdleFrames, this.smallWalkFrames, this.smallJumpFrames, this.smallFallFrames];
+
+        for (var i = 0; i < frameGroups.length; i++) {
+            if (frameGroups[i] && frameGroups[i].length > 0) {
+                return frameGroups[i][0];
+            }
+        }
+
+        return null;
     }
 
     private getFramesForState(state: PlayerMoveState, form: PlayerForm): cc.SpriteFrame[] {
@@ -199,6 +267,23 @@ export default class PlayerAnimator extends cc.Component {
             return;
         }
 
-        this.visualNode.scaleX = direction < 0 ? -this.baseScaleX : this.baseScaleX;
+        var scale = this.getVisualScaleForForm(this.currentForm);
+        this.visualNode.scaleX = (direction < 0 ? -this.baseScaleX : this.baseScaleX) * scale;
+        this.visualNode.scaleY = this.baseScaleY * scale;
+    }
+
+    private applyVisualScale(form: PlayerForm): void {
+        if (!this.visualNode) {
+            return;
+        }
+
+        var direction = this.visualNode.scaleX < 0 ? -1 : 1;
+        var scale = this.getVisualScaleForForm(form);
+        this.visualNode.scaleX = direction < 0 ? -this.baseScaleX * scale : this.baseScaleX * scale;
+        this.visualNode.scaleY = this.baseScaleY * scale;
+    }
+
+    private getVisualScaleForForm(form: PlayerForm): number {
+        return form === PlayerForm.Big ? this.bigVisualScale : 1;
     }
 }

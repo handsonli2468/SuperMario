@@ -52,6 +52,7 @@ export default class EnemyBase extends cc.Component {
     protected collider: cc.PhysicsBoxCollider = null;
     protected direction: number = -1;
     protected isDead: boolean = false;
+    private isMovementPaused: boolean = false;
     private lastTurnTime: number = -999;
     private pendingNudge: number = 0;
 
@@ -67,8 +68,23 @@ export default class EnemyBase extends cc.Component {
         }
     }
 
+    protected onEnable(): void {
+        EventBus.on(GameEvent.PlayerPowerUpStarted, this.onPlayerPowerUpStarted, this);
+        EventBus.on(GameEvent.PlayerPowerUpFinished, this.onPlayerPowerUpFinished, this);
+    }
+
+    protected onDisable(): void {
+        EventBus.off(GameEvent.PlayerPowerUpStarted, this.onPlayerPowerUpStarted, this);
+        EventBus.off(GameEvent.PlayerPowerUpFinished, this.onPlayerPowerUpFinished, this);
+    }
+
     protected update(): void {
         if (this.isDead || !this.rigidBody) {
+            return;
+        }
+
+        if (this.isMovementPaused) {
+            this.rigidBody.linearVelocity = cc.Vec2.ZERO;
             return;
         }
 
@@ -222,5 +238,17 @@ export default class EnemyBase extends cc.Component {
         this.lastTurnTime = now;
         this.setDirection(-this.direction);
         this.pendingNudge = this.direction * this.turnNudgeDistance;
+    }
+
+    private onPlayerPowerUpStarted(): void {
+        this.isMovementPaused = true;
+
+        if (this.rigidBody) {
+            this.rigidBody.linearVelocity = cc.Vec2.ZERO;
+        }
+    }
+
+    private onPlayerPowerUpFinished(): void {
+        this.isMovementPaused = false;
     }
 }

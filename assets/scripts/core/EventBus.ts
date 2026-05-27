@@ -5,7 +5,9 @@ export enum GameEvent {
     GameStateChanged = "game-state-changed",
     PlayerDied = "player-died",
     PlayerRespawned = "player-respawned",
+    PlayerPowerUpStarted = "player-power-up-started",
     PlayerPoweredUp = "player-powered-up",
+    PlayerPowerUpFinished = "player-power-up-finished",
     EnemyKilled = "enemy-killed",
     LevelClear = "level-clear",
 }

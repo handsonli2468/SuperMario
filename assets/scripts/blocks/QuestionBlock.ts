@@ -48,6 +48,12 @@ export default class QuestionBlock extends cc.Component {
     public scorePopupOffsetY: number = 44;
 
     @property
+    public coinScorePopupScale: number = 1;
+
+    @property
+    public mushroomScorePopupScale: number = 1;
+
+    @property
     public bumpDistance: number = 8;
 
     @property
@@ -175,7 +181,7 @@ export default class QuestionBlock extends cc.Component {
 
         var mushroom = item.getComponent(PowerUpMushroom);
         if (mushroom) {
-            mushroom.setScorePopupConfig(this.scorePopupPrefab, this.score1000Frame, this.scorePopupOffsetY);
+            mushroom.setScorePopupConfig(this.scorePopupPrefab, this.score1000Frame, this.scorePopupOffsetY, this.mushroomScorePopupScale);
         }
 
         if (AudioManager.instance) {
@@ -230,6 +236,7 @@ export default class QuestionBlock extends cc.Component {
 
         var parent = this.spawnParent || this.node.parent;
         var popup = this.createScorePopupNode(score);
+        popup.scale = score >= GameConfig.SCORE_POWER_UP ? this.mushroomScorePopupScale : this.coinScorePopupScale;
         parent.addChild(popup);
 
         var worldPosition = this.node.convertToWorldSpaceAR(cc.v2(0, this.scorePopupOffsetY));

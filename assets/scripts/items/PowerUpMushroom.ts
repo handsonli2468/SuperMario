@@ -33,6 +33,9 @@ export default class PowerUpMushroom extends cc.Component {
     public scorePopupOffsetY: number = 44;
 
     @property
+    public scorePopupScale: number = 1;
+
+    @property
     public deathY: number = GameConfig.DEATH_Y;
 
     private rigidBody: cc.RigidBody = null;
@@ -91,10 +94,11 @@ export default class PowerUpMushroom extends cc.Component {
         }
     }
 
-    public setScorePopupConfig(scorePopupPrefab: cc.Prefab, score1000Frame: cc.SpriteFrame, scorePopupOffsetY: number): void {
+    public setScorePopupConfig(scorePopupPrefab: cc.Prefab, score1000Frame: cc.SpriteFrame, scorePopupOffsetY: number, scorePopupScale: number = this.scorePopupScale): void {
         this.scorePopupPrefab = scorePopupPrefab || this.scorePopupPrefab;
         this.score1000Frame = score1000Frame || this.score1000Frame;
         this.scorePopupOffsetY = scorePopupOffsetY;
+        this.scorePopupScale = scorePopupScale;
     }
 
     private emerge(): void {
@@ -164,6 +168,7 @@ export default class PowerUpMushroom extends cc.Component {
         }
 
         var popup = this.scorePopupPrefab ? cc.instantiate(this.scorePopupPrefab) : new cc.Node("ScorePopup");
+        popup.scale = this.scorePopupScale;
         var sprite = popup.getComponent(cc.Sprite) || popup.addComponent(cc.Sprite);
         var floatingScore = popup.getComponent(FloatingScorePopup) || popup.addComponent(FloatingScorePopup);
 

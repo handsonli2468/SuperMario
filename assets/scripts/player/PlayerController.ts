@@ -37,28 +37,7 @@ export default class PlayerController extends cc.Component {
     public bigCollider: cc.PhysicsBoxCollider = null;
 
     @property
-    public smallColliderWidth: number = 28;
-
-    @property
-    public smallColliderHeight: number = 34;
-
-    @property
-    public smallColliderOffsetY: number = 17;
-
-    @property
-    public bigColliderWidth: number = 30;
-
-    @property
-    public bigColliderHeight: number = 62;
-
-    @property
-    public bigColliderOffsetY: number = 31;
-
-    @property
     public preserveFeetOnFormChange: boolean = true;
-
-    @property
-    public resizeColliderOnFormChange: boolean = false;
 
     @property
     public colliderFriction: number = 0;
@@ -84,6 +63,9 @@ export default class PlayerController extends cc.Component {
     @property
     public groundContactToleranceY: number = 6;
 
+    @property
+    public powerUpTransformDuration: number = 0.75;
+
     private rigidBody: cc.RigidBody = null;
     private collider: cc.PhysicsBoxCollider = null;
     private moveDirection: number = 0;
@@ -96,6 +78,8 @@ export default class PlayerController extends cc.Component {
     private isControlEnabled: boolean = true;
     private isInvincible: boolean = false;
     private isDead: boolean = false;
+    private isTransforming: boolean = false;
+    private controlEnabledBeforeTransform: boolean = true;
     private initialPosition: cc.Vec2 = cc.v2(0, 0);
     private enemyDamageGraceTimer: number = 0;
 
@@ -132,6 +116,11 @@ export default class PlayerController extends cc.Component {
         }
 
         if (this.isDead) {
+            return;
+        }
+
+        if (this.isTransforming) {
+            this.stopMovement();
             return;
         }
 
@@ -192,15 +181,28 @@ export default class PlayerController extends cc.Component {
     }
 
     public powerUp(): void {
-        if (this.form === PlayerForm.Big) {
+        if (this.form === PlayerForm.Big || this.isTransforming || this.isDead) {
             return;
         }
 
-        this.form = PlayerForm.Big;
-        EventBus.emit(GameEvent.PlayerPoweredUp, this.form);
-        this.updateColliderForForm();
-        this.applyVisualFootAlignment();
-        this.playCurrentAnimation();
+        this.isTransforming = true;
+        this.controlEnabledBeforeTransform = this.isControlEnabled;
+        this.isControlEnabled = false;
+        this.resetInputState();
+        this.clearGroundContacts();
+        this.setVelocity(0, 0);
+        EventBus.emit(GameEvent.PlayerPowerUpStarted, this);
+
+        if (this.animator) {
+            this.animator.playPowerUpTransform(this.powerUpTransformDuration, () => {
+                this.finishPowerUpTransform();
+            });
+            return;
+        }
+
+        this.scheduleOnce(() => {
+            this.finishPowerUpTransform();
+        }, this.powerUpTransformDuration);
     }
 
     public hurt(): void {
@@ -496,7 +498,7 @@ export default class PlayerController extends cc.Component {
     }
 
     private canAcceptInput(): boolean {
-        return this.isControlEnabled && this.isGamePlaying();
+        return this.isControlEnabled && !this.isTransforming && this.isGamePlaying();
     }
 
     private isGamePlaying(): boolean {
@@ -551,35 +553,8 @@ export default class PlayerController extends cc.Component {
             return;
         }
 
-        if (!this.resizeColliderOnFormChange) {
-            this.collider.friction = this.colliderFriction;
-            this.collider.apply();
-            return;
-        }
-
-        var previousBottom = this.getColliderBottomWorldY();
-
-        if (this.form === PlayerForm.Big) {
-            this.collider.size = cc.size(this.bigColliderWidth, this.bigColliderHeight);
-            this.collider.offset = cc.v2(0, this.bigColliderOffsetY);
-        } else {
-            this.collider.size = cc.size(this.smallColliderWidth, this.smallColliderHeight);
-            this.collider.offset = cc.v2(0, this.smallColliderOffsetY);
-        }
-
         this.collider.friction = this.colliderFriction;
         this.collider.apply();
-
-        if (this.preserveFeetOnFormChange) {
-            var nextBottom = this.getColliderBottomWorldY();
-            var deltaY = previousBottom - nextBottom;
-
-            if (this.rigidBody) {
-                this.rigidBody.linearVelocity = cc.v2(this.rigidBody.linearVelocity.x, Math.max(0, this.rigidBody.linearVelocity.y));
-            }
-
-            this.node.y += deltaY;
-        }
     }
 
     private getColliderBottomWorldY(): number {
@@ -594,16 +569,12 @@ export default class PlayerController extends cc.Component {
 
     private configureFormColliders(): void {
         if (this.smallCollider) {
-            this.smallCollider.size = cc.size(this.smallColliderWidth, this.smallColliderHeight);
-            this.smallCollider.offset = cc.v2(0, this.smallColliderOffsetY);
             this.smallCollider.friction = this.colliderFriction;
             this.smallCollider.enabled = this.form === PlayerForm.Small;
             this.smallCollider.apply();
         }
 
         if (this.bigCollider) {
-            this.bigCollider.size = cc.size(this.bigColliderWidth, this.bigColliderHeight);
-            this.bigCollider.offset = cc.v2(0, this.bigColliderOffsetY);
             this.bigCollider.friction = this.colliderFriction;
             this.bigCollider.enabled = this.form === PlayerForm.Big;
             this.bigCollider.apply();
@@ -660,8 +631,9 @@ export default class PlayerController extends cc.Component {
         }
 
         var visualHeight = this.visualNode.height || this.node.height || activeCollider.size.height;
+        var visualScaleY = Math.abs(this.visualNode.scaleY || 1);
         var colliderBottomLocalY = activeCollider.offset.y - activeCollider.size.height * 0.5;
-        var visualAnchorToBottom = visualHeight * this.visualNode.anchorY;
+        var visualAnchorToBottom = visualHeight * this.visualNode.anchorY * visualScaleY;
         var manualOffset = this.form === PlayerForm.Big ? this.bigVisualFootOffsetY : this.smallVisualFootOffsetY;
         this.visualNode.y = colliderBottomLocalY + visualAnchorToBottom + manualOffset;
     }
@@ -687,5 +659,27 @@ export default class PlayerController extends cc.Component {
         }
 
         return this.collider;
+    }
+
+    private finishPowerUpTransform(): void {
+        if (!cc.isValid(this.node)) {
+            EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+            return;
+        }
+
+        if (this.isDead) {
+            this.isTransforming = false;
+            EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+            return;
+        }
+
+        this.form = PlayerForm.Big;
+        this.updateColliderForForm();
+        this.applyVisualFootAlignment();
+        this.isTransforming = false;
+        this.isControlEnabled = this.controlEnabledBeforeTransform;
+        EventBus.emit(GameEvent.PlayerPoweredUp, this.form);
+        EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+        this.playCurrentAnimation();
     }
 }

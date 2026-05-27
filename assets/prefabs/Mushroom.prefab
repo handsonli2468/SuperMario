@@ -45,8 +45,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 16,
-      "height": 16
+      "width": 32,
+      "height": 32
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -101,7 +101,7 @@
       "__uuid__": "056ead58-c9c3-4329-8ad0-48e9ef31fb79"
     },
     "_type": 0,
-    "_sizeMode": 1,
+    "_sizeMode": 0,
     "_fillType": 0,
     "_fillCenter": {
       "__type__": "cc.Vec2",
@@ -162,8 +162,8 @@
     },
     "_size": {
       "__type__": "cc.Size",
-      "width": 16,
-      "height": 16
+      "width": 32.1,
+      "height": 32
     },
     "_id": ""
   },
@@ -180,13 +180,14 @@
     "emergeDuration": 0.35,
     "initialDirection": 1,
     "collectScore": 1000,
-    "deathY": -800,
-    "_id": "",
     "scorePopupPrefab": null,
     "score1000Frame": {
       "__uuid__": "becc9b54-22f5-43bc-98a1-f980dad2c68a"
     },
-    "scorePopupOffsetY": 44
+    "scorePopupOffsetY": 44,
+    "scorePopupScale": 10,
+    "deathY": -800,
+    "_id": ""
   },
   {
     "__type__": "cc.PrefabInfo",

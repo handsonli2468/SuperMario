@@ -193,6 +193,8 @@
     "coinSpawnOffsetY": 20,
     "mushroomSpawnOffsetY": 20,
     "scorePopupOffsetY": 44,
+    "coinScorePopupScale": 3,
+    "mushroomScorePopupScale": 3,
     "bumpDistance": 8,
     "bumpDuration": 0.2,
     "questionIdleFrames": [
