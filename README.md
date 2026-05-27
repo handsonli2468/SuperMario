@@ -2,7 +2,7 @@
 
 **Name:** [你的姓名]
 **Student ID:** [你的學號]
-**Game Link (Firebase):** [填寫你的 Firebase 部署網址]
+**Game Link (Firebase):** https://mario-112000202.web.app
 
 ## 🎮 How to Play (遊戲操作說明)
 * **Move Left / Right (左右移動):** `Left / Right Arrow` or `A / D`
