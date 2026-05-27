@@ -66,6 +66,18 @@ export default class PlayerController extends cc.Component {
     @property
     public powerUpTransformDuration: number = 0.75;
 
+    @property
+    public powerDownTransformDuration: number = 0.55;
+
+    @property
+    public finalDeathBounceSpeed: number = 520;
+
+    @property
+    public finalDeathGravityScale: number = 1;
+
+    @property
+    public finalDeathGameOverDelay: number = 1.4;
+
     private rigidBody: cc.RigidBody = null;
     private collider: cc.PhysicsBoxCollider = null;
     private moveDirection: number = 0;
@@ -80,11 +92,13 @@ export default class PlayerController extends cc.Component {
     private isDead: boolean = false;
     private isTransforming: boolean = false;
     private controlEnabledBeforeTransform: boolean = true;
+    private originalGravityScale: number = 1;
     private initialPosition: cc.Vec2 = cc.v2(0, 0);
     private enemyDamageGraceTimer: number = 0;
 
     protected onLoad(): void {
         this.rigidBody = this.getComponent(cc.RigidBody);
+        this.originalGravityScale = this.rigidBody ? this.rigidBody.gravityScale : 1;
         this.smallCollider = this.smallCollider || this.getComponent(cc.PhysicsBoxCollider);
         this.collider = this.smallCollider;
 
@@ -206,6 +220,10 @@ export default class PlayerController extends cc.Component {
     }
 
     public hurt(): void {
+        if (this.isTransforming) {
+            return;
+        }
+
         if (this.enemyDamageGraceTimer > 0) {
             return;
         }
@@ -215,19 +233,7 @@ export default class PlayerController extends cc.Component {
         }
 
         if (this.form === PlayerForm.Big) {
-            this.form = PlayerForm.Small;
-            this.isInvincible = true;
-            this.updateColliderForForm();
-            this.applyVisualFootAlignment();
-            this.playCurrentAnimation();
-
-            if (this.animator) {
-                this.animator.playHurtBlink(this.invincibleSeconds);
-            }
-
-            this.scheduleOnce(() => {
-                this.isInvincible = false;
-            }, this.invincibleSeconds);
+            this.startPowerDownTransform();
             return;
         }
 
@@ -242,18 +248,24 @@ export default class PlayerController extends cc.Component {
         this.isDead = true;
         this.isControlEnabled = false;
         this.enemyDamageGraceTimer = 0;
+        if (this.isTransforming) {
+            this.isTransforming = false;
+            EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+        }
         this.resetInputState();
         this.clearGroundContacts();
-        this.setVelocity(0, this.jumpSpeed * 0.45);
         this.state = PlayerMoveState.Dead;
         this.playCurrentAnimation();
 
+        if (GameManager.instance && GameManager.instance.getLife() <= 1) {
+            this.playFinalDeathAnimation();
+            return;
+        }
+
+        this.setVelocity(0, this.jumpSpeed * 0.45);
+
         if (GameManager.instance) {
             GameManager.instance.loseLife();
-
-            if (GameManager.instance.getState() === GameState.GameOver) {
-                return;
-            }
         }
 
         this.scheduleOnce(() => {
@@ -270,12 +282,14 @@ export default class PlayerController extends cc.Component {
         this.node.position = spawnPosition;
         this.setVelocity(0, 0);
         this.form = PlayerForm.Small;
+        this.isTransforming = false;
         this.resetInputState();
         this.clearGroundContacts();
         this.enemyDamageGraceTimer = 0;
         this.isDead = false;
         this.isControlEnabled = true;
         this.isInvincible = true;
+        this.restorePhysicsAfterDeath();
         this.updateColliderForForm();
         this.applyVisualFootAlignment();
 
@@ -650,6 +664,10 @@ export default class PlayerController extends cc.Component {
     }
 
     private getActiveCollider(): cc.PhysicsBoxCollider {
+        if (this.isDead && this.smallCollider) {
+            return this.smallCollider;
+        }
+
         if (this.form === PlayerForm.Big && this.bigCollider) {
             return this.bigCollider;
         }
@@ -659,6 +677,92 @@ export default class PlayerController extends cc.Component {
         }
 
         return this.collider;
+    }
+
+    private startPowerDownTransform(): void {
+        this.isTransforming = true;
+        this.controlEnabledBeforeTransform = this.isControlEnabled;
+        this.isControlEnabled = false;
+        this.resetInputState();
+        this.clearGroundContacts();
+        this.setVelocity(0, 0);
+        EventBus.emit(GameEvent.PlayerPowerUpStarted, this);
+
+        if (this.animator) {
+            this.animator.playPowerDownTransform(this.powerDownTransformDuration, () => {
+                this.finishPowerDownTransform();
+            });
+            return;
+        }
+
+        this.scheduleOnce(() => {
+            this.finishPowerDownTransform();
+        }, this.powerDownTransformDuration);
+    }
+
+    private finishPowerDownTransform(): void {
+        if (!cc.isValid(this.node) || this.isDead) {
+            this.isTransforming = false;
+            EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+            return;
+        }
+
+        this.form = PlayerForm.Small;
+        this.updateColliderForForm();
+        this.applyVisualFootAlignment();
+        this.isTransforming = false;
+        this.isControlEnabled = this.controlEnabledBeforeTransform;
+        this.isInvincible = true;
+        EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+        this.playCurrentAnimation();
+
+        if (this.animator) {
+            this.animator.playHurtBlink(this.invincibleSeconds);
+        }
+
+        this.scheduleOnce(() => {
+            this.isInvincible = false;
+        }, this.invincibleSeconds);
+    }
+
+    private playFinalDeathAnimation(): void {
+        this.isTransforming = false;
+        EventBus.emit(GameEvent.PlayerPowerUpFinished, this);
+        this.disablePhysicsCollisionsForDeath();
+
+        if (this.rigidBody) {
+            this.rigidBody.gravityScale = this.finalDeathGravityScale;
+            this.rigidBody.linearVelocity = cc.v2(0, this.finalDeathBounceSpeed);
+        }
+
+        this.scheduleOnce(() => {
+            if (GameManager.instance) {
+                GameManager.instance.loseLife();
+            }
+        }, this.finalDeathGameOverDelay);
+    }
+
+    private disablePhysicsCollisionsForDeath(): void {
+        if (this.smallCollider) {
+            this.smallCollider.enabled = false;
+            this.smallCollider.apply();
+        }
+
+        if (this.bigCollider) {
+            this.bigCollider.enabled = false;
+            this.bigCollider.apply();
+        }
+
+        if (this.rigidBody) {
+            this.rigidBody.enabledContactListener = false;
+        }
+    }
+
+    private restorePhysicsAfterDeath(): void {
+        if (this.rigidBody) {
+            this.rigidBody.enabledContactListener = true;
+            this.rigidBody.gravityScale = this.originalGravityScale;
+        }
     }
 
     private finishPowerUpTransform(): void {

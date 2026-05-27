@@ -133,13 +133,21 @@ export default class PlayerAnimator extends cc.Component {
     }
 
     public playPowerUpTransform(duration: number, onFinished?: Function): void {
+        this.playFormTransform(PlayerForm.Small, PlayerForm.Big, duration, onFinished);
+    }
+
+    public playPowerDownTransform(duration: number, onFinished?: Function): void {
+        this.playFormTransform(PlayerForm.Big, PlayerForm.Small, duration, onFinished);
+    }
+
+    private playFormTransform(fromForm: PlayerForm, toForm: PlayerForm, duration: number, onFinished?: Function): void {
         this.clearFrameSequence();
         this.node.stopAllActions();
         this.node.opacity = 255;
 
-        var smallFrame = this.getFirstAvailableFrame(PlayerForm.Small);
-        var bigFrame = this.getFirstAvailableFrame(PlayerForm.Big);
-        if (!this.sprite || !smallFrame || !bigFrame) {
+        var fromFrame = this.getFirstAvailableFrame(fromForm);
+        var toFrame = this.getFirstAvailableFrame(toForm);
+        if (!this.sprite || !fromFrame || !toFrame) {
             if (onFinished) {
                 onFinished();
             }
@@ -151,15 +159,15 @@ export default class PlayerAnimator extends cc.Component {
         var actions: cc.FiniteTimeAction[] = [];
 
         for (var i = 0; i < blinkCount; i++) {
-            var frame = i % 2 === 0 ? bigFrame : smallFrame;
-            var form = i % 2 === 0 ? PlayerForm.Big : PlayerForm.Small;
+            var frame = i % 2 === 0 ? toFrame : fromFrame;
+            var form = i % 2 === 0 ? toForm : fromForm;
             actions.push(this.createSetFrameAction(frame, form));
             actions.push(cc.delayTime(stepDuration));
         }
 
         actions.push(cc.callFunc(() => {
-            this.sprite.spriteFrame = bigFrame;
-            this.applyVisualScale(PlayerForm.Big);
+            this.sprite.spriteFrame = toFrame;
+            this.applyVisualScale(toForm);
             if (onFinished) {
                 onFinished();
             }
@@ -236,7 +244,7 @@ export default class PlayerAnimator extends cc.Component {
         }
 
         if (state === PlayerMoveState.Dead) {
-            return this.smallDeadFrames;
+            return this.smallDeadFrames.length > 0 ? this.smallDeadFrames : this.smallIdleFrames;
         }
 
         return isBig ? this.bigIdleFrames : this.smallIdleFrames;
@@ -267,7 +275,7 @@ export default class PlayerAnimator extends cc.Component {
             return;
         }
 
-        var scale = this.getVisualScaleForForm(this.currentForm);
+        var scale = this.currentState === PlayerMoveState.Dead ? 1 : this.getVisualScaleForForm(this.currentForm);
         this.visualNode.scaleX = (direction < 0 ? -this.baseScaleX : this.baseScaleX) * scale;
         this.visualNode.scaleY = this.baseScaleY * scale;
     }

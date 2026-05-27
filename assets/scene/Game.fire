@@ -5854,7 +5854,11 @@
       }
     ],
     "smallFallFrames": [],
-    "smallDeadFrames": [],
+    "smallDeadFrames": [
+      {
+        "__uuid__": "dc43e2d8-8b80-414c-8525-8a65c6eff5fe"
+      }
+    ],
     "bigIdleFrames": [
       {
         "__uuid__": "9a26bc20-4ea4-4174-922c-ef4f295629cc"
@@ -5994,6 +5998,10 @@
     "syncNodeSizeToCollider": true,
     "groundContactToleranceY": 6,
     "powerUpTransformDuration": 0.75,
+    "powerDownTransformDuration": 0.55,
+    "finalDeathBounceSpeed": 520,
+    "finalDeathGravityScale": 1,
+    "finalDeathGameOverDelay": 1.4,
     "_id": "80NWlgxlNKva14OcYwx9Ru"
   },
   {
