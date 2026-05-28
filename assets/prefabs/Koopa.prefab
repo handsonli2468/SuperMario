@@ -65,7 +65,7 @@
         0,
         0,
         1,
-        1,
+        -1,
         1,
         1
       ]
@@ -295,8 +295,9 @@
     "removeDelay": 0.2,
     "stompBounceSpeed": 420,
     "stompMinHeight": 8,
-    "stompTolerance": 8,
-    "stompHorizontalTolerance": 4,
+    "stompTolerance": 14,
+    "stompHorizontalTolerance": 12,
+    "stompMaxFeetAboveHead": 36,
     "turnOnBlockSide": true,
     "turnCooldown": 0.12,
     "turnNudgeDistance": 2,
@@ -329,6 +330,9 @@
     "shellColliderOffsetY": -10,
     "shellPushMinHorizontalDistance": 4,
     "shellKickGraceTime": 0.25,
+    "walkingStompTolerance": 18,
+    "walkingStompHorizontalTolerance": 26,
+    "walkingStompMaxFeetAboveHead": 42,
     "_id": ""
   },
   {

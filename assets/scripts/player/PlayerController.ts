@@ -256,6 +256,7 @@ export default class PlayerController extends cc.Component {
         this.clearGroundContacts();
         this.state = PlayerMoveState.Dead;
         this.playCurrentAnimation();
+        this.disablePhysicsCollisionsForDeath();
 
         if (GameManager.instance && GameManager.instance.getLife() <= 1) {
             this.playFinalDeathAnimation();
@@ -287,11 +288,13 @@ export default class PlayerController extends cc.Component {
         this.clearGroundContacts();
         this.enemyDamageGraceTimer = 0;
         this.isDead = false;
+        this.state = PlayerMoveState.Idle;
         this.isControlEnabled = true;
         this.isInvincible = true;
         this.restorePhysicsAfterDeath();
         this.updateColliderForForm();
         this.applyVisualFootAlignment();
+        this.playCurrentAnimation();
 
         EventBus.emit(GameEvent.PlayerRespawned, this.node.position);
 
@@ -318,6 +321,14 @@ export default class PlayerController extends cc.Component {
         }
 
         return this.rigidBody.linearVelocity.y > 1;
+    }
+
+    public canInteractWithEnemies(): boolean {
+        return !this.isDead && !this.isTransforming;
+    }
+
+    public canStompEnemies(): boolean {
+        return this.canInteractWithEnemies();
     }
 
     public bounceFromEnemy(bounceSpeed: number): void {
@@ -364,6 +375,15 @@ export default class PlayerController extends cc.Component {
 
         var localRight = cc.v2(collider.offset.x + collider.size.width * 0.5, collider.offset.y);
         return this.node.convertToWorldSpaceAR(localRight).x;
+    }
+
+    public getBodyWorldCenterX(): number {
+        var collider = this.getActiveCollider();
+        if (!collider) {
+            return this.node.convertToWorldSpaceAR(cc.Vec2.ZERO).x;
+        }
+
+        return this.node.convertToWorldSpaceAR(cc.v2(collider.offset.x, collider.offset.y)).x;
     }
 
     protected onBeginContact(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {

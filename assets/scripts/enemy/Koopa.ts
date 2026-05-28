@@ -52,6 +52,15 @@ export default class Koopa extends EnemyBase {
     @property
     public shellKickGraceTime: number = 0.25;
 
+    @property
+    public walkingStompTolerance: number = 18;
+
+    @property
+    public walkingStompHorizontalTolerance: number = 26;
+
+    @property
+    public walkingStompMaxFeetAboveHead: number = 42;
+
     private state: KoopaState = KoopaState.Walking;
     private walkingColliderSize: cc.Size = null;
     private walkingColliderOffset: cc.Vec2 = null;
@@ -123,6 +132,10 @@ export default class Koopa extends EnemyBase {
     }
 
     protected handlePlayerContact(player: PlayerController): void {
+        if (!player.canInteractWithEnemies()) {
+            return;
+        }
+
         if (this.state === KoopaState.Walking) {
             super.handlePlayerContact(player);
             return;
@@ -143,6 +156,30 @@ export default class Koopa extends EnemyBase {
         }
 
         player.hurt();
+    }
+
+    protected getStompTolerance(): number {
+        if (this.state === KoopaState.Walking) {
+            return Math.max(this.stompTolerance, this.walkingStompTolerance);
+        }
+
+        return super.getStompTolerance();
+    }
+
+    protected getStompHorizontalTolerance(): number {
+        if (this.state === KoopaState.Walking) {
+            return Math.max(this.stompHorizontalTolerance, this.walkingStompHorizontalTolerance);
+        }
+
+        return super.getStompHorizontalTolerance();
+    }
+
+    protected getStompMaxFeetAboveHead(): number {
+        if (this.state === KoopaState.Walking) {
+            return Math.max(this.stompMaxFeetAboveHead, this.walkingStompMaxFeetAboveHead);
+        }
+
+        return super.getStompMaxFeetAboveHead();
     }
 
     protected onBeginContact(contact: cc.PhysicsContact, selfCollider: cc.PhysicsCollider, otherCollider: cc.PhysicsCollider): void {

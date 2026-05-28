@@ -54,3 +54,7 @@ Thumbs.db
 
 *.pptx
 *.pdf
+# Local Firebase config
+.env
+assets/scripts/firebase/FirebaseConfig.env.ts
+assets/scripts/firebase/FirebaseConfig.env.ts.meta

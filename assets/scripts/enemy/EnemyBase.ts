@@ -28,10 +28,13 @@ export default class EnemyBase extends cc.Component {
     public stompMinHeight: number = 8;
 
     @property
-    public stompTolerance: number = 8;
+    public stompTolerance: number = 14;
 
     @property
-    public stompHorizontalTolerance: number = 4;
+    public stompHorizontalTolerance: number = 12;
+
+    @property
+    public stompMaxFeetAboveHead: number = 36;
 
     @property
     public turnOnBlockSide: boolean = true;
@@ -208,6 +211,10 @@ export default class EnemyBase extends cc.Component {
     }
 
     protected handlePlayerContact(player: PlayerController): void {
+        if (!player.canInteractWithEnemies()) {
+            return;
+        }
+
         if (this.shouldBeStompedBy(player)) {
             this.kill(player);
             return;
@@ -217,15 +224,19 @@ export default class EnemyBase extends cc.Component {
     }
 
     protected shouldBeStompedBy(player: PlayerController): boolean {
-        if (!player || !player.isFalling()) {
+        if (!player || !player.canStompEnemies() || !player.isFalling()) {
             return false;
         }
 
-        if (!this.isHorizontallyOverlappingPlayer(player)) {
+        if (!this.isPlayerCenteredOverStompZone(player)) {
             return false;
         }
 
-        return player.getFeetWorldY() >= this.getHeadWorldY() - this.stompTolerance;
+        var feetY = player.getFeetWorldY();
+        var headY = this.getHeadWorldY();
+
+        return feetY >= headY - this.getStompTolerance()
+            && feetY <= headY + this.getStompMaxFeetAboveHead();
     }
 
     public getHeadWorldY(): number {
@@ -262,8 +273,38 @@ export default class EnemyBase extends cc.Component {
         var playerLeft = player.getBodyWorldLeftX();
         var playerRight = player.getBodyWorldRightX();
 
-        return playerRight >= enemyLeft - this.stompHorizontalTolerance
-            && playerLeft <= enemyRight + this.stompHorizontalTolerance;
+        return playerRight >= enemyLeft - this.getStompHorizontalTolerance()
+            && playerLeft <= enemyRight + this.getStompHorizontalTolerance();
+    }
+
+    private isPlayerCenteredOverStompZone(player: PlayerController): boolean {
+        if (!this.collider) {
+            return true;
+        }
+
+        var enemyLeft = this.node.convertToWorldSpaceAR(cc.v2(this.collider.offset.x - this.collider.size.width * 0.5, this.collider.offset.y)).x;
+        var enemyRight = this.node.convertToWorldSpaceAR(cc.v2(this.collider.offset.x + this.collider.size.width * 0.5, this.collider.offset.y)).x;
+        var playerCenterX = player.getBodyWorldCenterX();
+
+        if (playerCenterX >= enemyLeft - this.getStompHorizontalTolerance()
+            && playerCenterX <= enemyRight + this.getStompHorizontalTolerance()) {
+            return true;
+        }
+
+        return this.isHorizontallyOverlappingPlayer(player)
+            && player.getFeetWorldY() >= this.getHeadWorldY() - this.getStompTolerance() * 0.5;
+    }
+
+    protected getStompTolerance(): number {
+        return this.stompTolerance;
+    }
+
+    protected getStompHorizontalTolerance(): number {
+        return this.stompHorizontalTolerance;
+    }
+
+    protected getStompMaxFeetAboveHead(): number {
+        return this.stompMaxFeetAboveHead;
     }
 
     private turnAround(): void {
