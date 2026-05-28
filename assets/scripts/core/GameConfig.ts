@@ -70,7 +70,7 @@ export default class GameConfig {
             displayName: "World 1-2",
             sceneName: "Game_1_2",
             timeLimit: GameConfig.DEFAULT_TIME_LIMIT,
-            mapWidth: 4200,
+            mapWidth: 6000,
             spawnPosition: cc.v2(120, 120),
         },
     ];
