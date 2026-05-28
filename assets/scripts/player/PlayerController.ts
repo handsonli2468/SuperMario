@@ -342,7 +342,7 @@ export default class PlayerController extends cc.Component {
     }
 
     public isGrounded(): boolean {
-        return this.groundContacts.length > 0;
+        return this.groundContacts.length > 0 || this.isStandingOnGroundByProbe();
     }
 
     public getForm(): PlayerForm {
@@ -501,6 +501,43 @@ export default class PlayerController extends cc.Component {
         this.groundContacts.length = 0;
     }
 
+    private isStandingOnGroundByProbe(): boolean {
+        var activeCollider = this.getActiveCollider();
+        var scene = cc.director.getScene();
+        if (!activeCollider || !scene || this.isDead) {
+            return false;
+        }
+
+        var playerLeft = this.getBodyWorldLeftX();
+        var playerRight = this.getBodyWorldRightX();
+        var feetY = this.getFeetWorldY();
+        var colliders = scene.getComponentsInChildren(cc.PhysicsBoxCollider);
+
+        for (var i = 0; i < colliders.length; i++) {
+            var collider = colliders[i];
+            if (!collider || !collider.enabled || collider === this.smallCollider || collider === this.bigCollider) {
+                continue;
+            }
+
+            if (!this.isGroundCollider(collider)) {
+                continue;
+            }
+
+            var topY = this.getBoxColliderTopWorldY(collider);
+            if (feetY < topY - 1 || feetY > topY + this.groundContactToleranceY) {
+                continue;
+            }
+
+            var leftX = this.getBoxColliderLeftWorldX(collider);
+            var rightX = this.getBoxColliderRightWorldX(collider);
+            if (playerRight >= leftX + 1 && playerLeft <= rightX - 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private updateMoveState(): void {
         if (!this.rigidBody) {
             return;
@@ -570,6 +607,21 @@ export default class PlayerController extends cc.Component {
         var otherTopY = otherCollider.node.convertToWorldSpaceAR(topLocal).y;
         var feetY = this.getFeetWorldY();
         return feetY >= otherTopY - 1 && feetY <= otherTopY + this.groundContactToleranceY;
+    }
+
+    private getBoxColliderTopWorldY(collider: cc.PhysicsBoxCollider): number {
+        var topLocal = cc.v2(collider.offset.x, collider.offset.y + collider.size.height * 0.5);
+        return collider.node.convertToWorldSpaceAR(topLocal).y;
+    }
+
+    private getBoxColliderLeftWorldX(collider: cc.PhysicsBoxCollider): number {
+        var leftLocal = cc.v2(collider.offset.x - collider.size.width * 0.5, collider.offset.y);
+        return collider.node.convertToWorldSpaceAR(leftLocal).x;
+    }
+
+    private getBoxColliderRightWorldX(collider: cc.PhysicsBoxCollider): number {
+        var rightLocal = cc.v2(collider.offset.x + collider.size.width * 0.5, collider.offset.y);
+        return collider.node.convertToWorldSpaceAR(rightLocal).x;
     }
 
     private updateColliderForForm(): void {

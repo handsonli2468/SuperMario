@@ -3793,12 +3793,12 @@
     "_offset": {
       "__type__": "cc.Vec2",
       "x": 2362.4,
-      "y": 393.3
+      "y": 395
     },
     "_size": {
       "__type__": "cc.Size",
       "width": 100.7,
-      "height": 36.5
+      "height": 33.1
     },
     "_id": "56Wv+ibmlFc64nKX8RDmXE"
   },
